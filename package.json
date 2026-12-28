@@ -1,0 +1,13 @@
+{
+  "name": "nefi-rpg",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "3D role-playing game in the browser based on 1 Nephi, chapters 1 to 22",
+  "license": "MIT",
+  "scripts": {
+    "start": "python3 tools/servidor.py 8766",
+    "test": "node tools/tests.mjs",
+    "test:servidor": "python3 tools/tests_server.py"
+  }
+}

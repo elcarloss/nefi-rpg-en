@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Nephi's Journey — 1 Nephi 1 to 22</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="icon" type="image/x-icon" sizes="32x32" href="favicon.ico">
+<link rel="stylesheet" href="styles.css">
+<!-- The accounts API URL. Empty = same origin (the Worker that serves
+     the game). In the Android app the Worker address is set here. -->
+<meta name="nube" content="https://nefi-rpg.davburgos7.workers.dev">
+</head>
+<body>
+<canvas id="lienzo"></canvas>
+<div id="vigneta"></div>
+<div id="fundido"></div>
+
+<div id="hud" class="oculto">
+  <div id="hud-izq">
+    <div id="hud-capitulo"><span id="hud-num"></span><span id="hud-titulo"></span></div>
+    <div id="hud-objetivo">
+      <div class="etq">Objective</div>
+      <div id="hud-obj-texto"></div>
+      <div id="hud-progreso"></div>
+    </div>
+    <div id="hud-inventario"></div>
+  </div>
+  <div id="hud-der">
+    <div id="hud-botones">
+      <button id="btn-diario" title="Journal (J)">Journal</button>
+      <button id="btn-pausa" title="Menu (Esc)">Menu</button>
+    </div>
+    <div id="hud-stats">
+      <div class="stat" title="Faith"><span>Faith</span><b id="st-fe">0</b></div>
+      <div class="stat" title="Obedience"><span>Obedience</span><b id="st-obediencia">0</b></div>
+      <div class="stat" title="Love"><span>Love</span><b id="st-amor">0</b></div>
+    </div>
+  </div>
+  <div id="dia" class="oculto"></div>
+  <div id="prompt" class="oculto"></div>
+  <div id="ayuda" class="oculto">Move: WASD or arrows · Run: Shift · Talk: E · Camera: drag</div>
+</div>
+
+<div id="dialogo" class="oculto">
+  <div id="dlg-cab">
+    <span id="dlg-nombre"></span>
+    <span id="dlg-ref"></span>
+  </div>
+  <div id="dlg-texto"></div>
+  <div id="dlg-opciones"></div>
+  <div id="dlg-continuar">Continue ▸</div>
+</div>
+
+<div id="intro" class="oculto">
+  <div class="intro-caja">
+    <div id="intro-cita"></div>
+    <h2 id="intro-titulo"></h2>
+    <div id="intro-texto"></div>
+    <button id="intro-boton">Begin</button>
+  </div>
+</div>
+
+<!-- Challenge: the trial you must pass to advance to the next level. -->
+<div id="reto" class="oculto">
+  <div class="reto-caja">
+    <div id="reto-texto"></div>
+    <canvas id="reto-lienzo"></canvas>
+    <div class="reto-barras">
+      <div class="reto-barra"><span id="reto-vida-etiqueta">Lehi</span><div class="reto-pista"><div id="reto-vida"></div></div></div>
+      <div class="reto-barra"><span id="reto-tiempo-etiqueta">Time</span><div class="reto-pista"><div id="reto-tiempo"></div></div></div>
+    </div>
+    <div id="reto-ayuda"></div>
+  </div>
+</div>
+
+<!-- Crisis: in hard moments you must pray a verse from those already read. -->
+<div id="crisis" class="oculto">
+  <div class="crisis-caja">
+    <div class="crisis-etq">Crisis</div>
+    <h3 id="crisis-titulo"></h3>
+    <div id="crisis-texto"></div>
+    <div id="crisis-versiculos"></div>
+    <div id="crisis-eco" class="oculto"></div>
+    <div id="crisis-resultado" class="oculto"></div>
+    <div id="crisis-acciones">
+      <button id="crisis-diario">Check the journal</button>
+      <button id="crisis-rendirse">Give up</button>
+    </div>
+    <button id="crisis-continuar" class="oculto">Continue ▸</button>
+  </div>
+</div>
+
+<div id="titulo" class="oculto">
+  <div class="titulo-caja">
+    <div class="titulo-sobre">A role-playing game based on the Book of Mormon</div>
+    <h1>Nephi's Journey</h1>
+    <div class="titulo-sub">1 Nephi, chapters 1 to 22</div>
+    <div id="titulo-acciones"></div>
+    <div id="titulo-nota" class="titulo-nota"></div>
+    <div class="titulo-pie">All quoted text comes from 1 Nephi. The decisions you make do not change the Scriptures, but they do change what you learn along the way.</div>
+    <div class="titulo-credito">Created by ComoAsiApps</div>
+  </div>
+</div>
+
+<div id="menu" class="oculto">
+  <div class="panel">
+    <h3>Menu</h3>
+    <div id="menu-acciones"></div>
+  </div>
+</div>
+
+<!-- Account: create, sign in, and see how synchronization is going. -->
+<div id="cuenta" class="oculto">
+  <div class="panel">
+    <h3 id="cuenta-titulo">Your account</h3>
+    <div id="cuenta-info"></div>
+    <div id="cuenta-error" class="oculto"></div>
+    <label id="cuenta-etq-usuario" class="cuenta-campo">
+      <span>Username</span>
+      <input id="cuenta-usuario" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32">
+    </label>
+    <label id="cuenta-etq-clave" class="cuenta-campo">
+      <span>Password</span>
+      <input id="cuenta-clave" type="password" autocomplete="current-password" maxlength="128">
+    </label>
+    <div id="cuenta-acciones"></div>
+    <p class="cuenta-nota">Your password does not leave this browser: two keys are derived from it, one to encrypt the game and one to prove that you are you. The server only stores the second one and the encrypted text, which it cannot read.</p>
+  </div>
+</div>
+
+<!-- Game statistics: only the user calarcon can see them. -->
+<div id="estadisticas" class="oculto">
+  <div class="panel panel-ancho panel-estadisticas">
+    <h3>Statistics</h3>
+    <div id="estadisticas-contenido"></div>
+    <div id="estadisticas-acciones">
+      <button id="estadisticas-actualizar">Refresh</button>
+      <button id="estadisticas-cerrar">Close</button>
+    </div>
+  </div>
+</div>
+
+<div id="diario" class="oculto">
+  <div class="panel panel-ancho">
+    <h3>Nephi's Journal</h3>
+    <div id="diario-contenido"></div>
+    <button id="diario-cerrar">Close</button>
+  </div>
+</div>
+
+<div id="final" class="oculto">
+  <div class="panel panel-ancho">
+    <div class="final-sobre">End of 1 Nephi</div>
+    <h2>The promised land</h2>
+    <div id="final-texto"></div>
+    <div id="final-stats"></div>
+    <div id="final-acciones"></div>
+  </div>
+</div>
+
+<div id="aviso" class="oculto"></div>
+
+<div id="tactil" class="oculto">
+  <div id="joystick"><div id="joystick-base"><div id="joystick-palanca"></div></div></div>
+  <div id="tactil-botones">
+    <button id="tbtn-correr">Run</button>
+    <button id="tbtn-accion">Talk</button>
+  </div>
+</div>
+
+<div id="error" class="oculto"></div>
+<noscript><div id="noscript">This game requires JavaScript.</div></noscript>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

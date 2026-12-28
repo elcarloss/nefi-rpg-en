@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Statistics Panel - Nephi RPG</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="admin.css">
+  <link rel="stylesheet" href="vendor/leaflet.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Visit Statistics</h1>
+      <p class="sub" id="aviso-sesion">Only the administrator account can see this panel.</p>
+    </header>
+
+    <p id="panel-cargando" class="nota">Loading…</p>
+    <p id="panel-fallo" class="error" hidden>The panel could not be loaded: a file is missing or the browser is too old.</p>
+
+    <section id="login-screen" class="acceso" hidden>
+      <form class="cuenta" id="login-form" novalidate>
+        <h2>Sign in</h2>
+        <label class="cuenta-campo">
+          <span>Username</span>
+          <input type="text" id="login-usuario" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32">
+        </label>
+        <label class="cuenta-campo">
+          <span>Password</span>
+          <input type="password" id="login-clave" autocomplete="current-password" maxlength="128">
+        </label>
+        <p id="login-error" class="error" role="alert" hidden></p>
+        <button id="btn-login" type="submit">Sign in</button>
+        <p class="cuenta-nota">Your password does not leave this browser: a fingerprint is derived from it and the server only receives that fingerprint. If you already signed in to the game from this browser, it will not ask for the password again.</p>
+      </form>
+    </section>
+
+    <section id="app-screen" hidden>
+      <div class="acciones">
+        <button id="btn-actualizar" type="button">Refresh</button>
+        <button id="btn-salir" type="button">Sign out</button>
+        <span id="estado-carga" class="nota"></span>
+      </div>
+      <p id="panel-error" class="error" hidden></p>
+
+      <section class="tarjetas">
+        <div class="tarjeta">
+          <div class="etq">Total Visits</div>
+          <div class="valor" id="visitas-totales">—</div>
+        </div>
+        <div class="tarjeta">
+          <div class="etq">Unique Visitors</div>
+          <div class="valor" id="visitantes-unicos">—</div>
+        </div>
+        <div class="tarjeta">
+          <div class="etq">Total Time</div>
+          <div class="valor" id="tiempo-total">—</div>
+        </div>
+        <div class="tarjeta">
+          <div class="etq">Average Duration</div>
+          <div class="valor" id="duracion-media">—</div>
+        </div>
+      </section>
+
+      <h2>Visitors by IP</h2>
+      <div class="tabla" id="tabla-visitantes"></div>
+      <p class="nota">The country comes from the visitor's IP (ipwho.is); local or private IPs are left blank.</p>
+      <p class="nota" id="nota-paises" hidden></p>
+
+      <h2>Recent Sessions</h2>
+      <div class="tabla" id="tabla-sesiones"></div>
+      <p class="nota">The 100 most recent sessions are shown. The time counts only while the tab is visible.</p>
+
+      <h2>Visitor Map</h2>
+      <div class="mapa" id="mapa-visitas"></div>
+      <p class="nota" id="nota-mapa">The sky-blue points come from the visitor's IP; the orange ones, from the location the player shared by hand.</p>
+    </section>
+  </main>
+
+  <footer>
+    <a href="/">Back to the game</a> ·
+    <a href="visit-tracking.html">Visit Tracking</a> ·
+    <a href="player-progress.html">My Progress</a> ·
+    <a href="https://nefi-rpg.davburgos7.workers.dev" target="_blank" rel="noopener">Web Version (Cloudflare)</a>
+  </footer>
+
+  <script>
+    // If the module does not manage to start (a file is missing, the browser
+    // is too old), a warning is shown instead of leaving the page mute.
+    window.addEventListener("load", function () {
+      setTimeout(function () {
+        if (document.documentElement.dataset.panel === "listo") return;
+        var aviso = document.getElementById("panel-fallo");
+        if (aviso) aviso.hidden = false;
+      }, 4000);
+    });
+  </script>
+
+  <script src="vendor/leaflet.js"></script>
+
+  <script type="module">
+    import {
+      $,
+      montarLogin,
+      sesionGuardada,
+      salir,
+      leerEstadisticas,
+      valorTarjeta,
+      pintarTabla,
+      pedir,
+      duracion,
+      horaLocal
+    } from "./src/admin/panel.js";
+    import { tablaVisitantes, consultarPaises } from "./src/admin/paises.js";
+    import { mostrarMapa } from "./src/admin/mapa.js";
+    import { paisNombre } from "./src/engine/estadisticas.js";
+
+    const login = montarLogin({ alEntrar: cargar });
+    const aviso = $("#aviso-sesion");
+    const estado = $("#estado-carga");
+    const error = $("#panel-error");
+    const notaPaises = $("#nota-paises");
+    const notaMapa = $("#nota-mapa");
+    const AVISO = "Only the administrator account can see this panel.";
+    let pintado = 0;
+
+    async function cargar() {
+      const sesion = sesionGuardada();
+      if (!sesion) {
+        aviso.textContent = AVISO;
+        login.mostrarLogin();
+        return;
+      }
+      login.mostrarApp();
+      aviso.textContent = "Session of " + sesion.nombre + " · only the administrator account sees these statistics";
+      error.hidden = true;
+      estado.textContent = "Loading…";
+      try {
+        const panel = await leerEstadisticas(sesion.token);
+        // The card labels are looked up by the name they have in the server's
+        // panel, which is still in Spanish.
+        $("#visitas-totales").textContent = valorTarjeta(panel, "visitas") || "—";
+        $("#visitantes-unicos").textContent = valorTarjeta(panel, "visitantes") || "—";
+        $("#tiempo-total").textContent = valorTarjeta(panel, "tiempo total") || "—";
+        $("#duracion-media").textContent = valorTarjeta(panel, "duración media") || "—";
+        // The visitor table replaces the «Equipo» column with «País» (the
+        // column keys stay in Spanish, they are the server's own).
+        const visitantes = tablaVisitantes(panel.tablas[0]);
+        const turno = ++pintado;
+        pintarTabla($("#tabla-visitantes"), visitantes);
+        pintarTabla($("#tabla-sesiones"), panel.tablas[1]);
+        estado.textContent = "Updated at " + horaLocal();
+        await pintarPaises(visitantes, turno);
+        await cargarMapa(sesion.token, turno);
+      } catch (e) {
+        estado.textContent = "";
+        // Without a valid session, or with an account that is not the
+        // administrator's one: back to the sign-in screen with the reason.
+        if (e.estado === 401 || e.estado === 403) {
+          if (e.estado === 401) salir();
+          aviso.textContent = AVISO;
+          login.mostrarLogin(e.message);
+          return;
+        }
+        error.textContent = e.message || "The statistics could not be loaded.";
+        error.hidden = false;
+      }
+    }
+
+    // The country of every visitor is asked for after the table is drawn, so
+    // that the query does not delay the panel. If the panel is drawn again
+    // meanwhile, this batch is discarded.
+    async function pintarPaises(visitantes, turno) {
+      const { paises, fallidas, limite } = await consultarPaises(visitantes.filas.map((fila) => fila.ip));
+      if (turno !== pintado) return;
+      for (const fila of visitantes.filas) {
+        const codigo = paises.get(String(fila.ip === undefined || fila.ip === null ? "" : fila.ip).trim());
+        fila.pais = codigo ? paisNombre(codigo) : "";
+      }
+      pintarTabla($("#tabla-visitantes"), visitantes);
+      notaPaises.textContent = fallidas.length
+        ? "The country of " + fallidas.length + (fallidas.length === 1 ? " visitor could not be looked up." : " visitors could not be looked up.") +
+          (limite ? " ipwho.is reached its query limit: it will be tried again in " + duracion(limite) + "." : "")
+        : "";
+      notaPaises.hidden = !fallidas.length;
+    }
+
+    // The map points: they are stored by the geolocator, which lives on the
+    // computer where the game runs. In the cloud there is none, and the panel
+    // says so.
+    async function cargarMapa(token, turno) {
+      try {
+        const respuesta = await pedir("/api/ubicaciones", token);
+        if (turno !== pintado) return;
+        if (respuesta.estado === 404 || respuesta.estado === 503) {
+          notaMapa.textContent = "This server has no geolocator: the map points are only seen when the game runs on the computer where the service is.";
+          return;
+        }
+        if (!respuesta.ok) {
+          notaMapa.textContent = "The map points could not be loaded.";
+          return;
+        }
+        let datos = null;
+        try {
+          datos = JSON.parse(respuesta.texto);
+        } catch (e) {
+          datos = null;
+        }
+        const visitantes = datos && Array.isArray(datos.visitantes) ? datos.visitantes : [];
+        const resultado = await mostrarMapa($("#mapa-visitas"), visitantes);
+        notaMapa.textContent = resultado.mensaje +
+          " The sky-blue ones come from the visitor's IP; the orange ones, from the location the player shared by hand.";
+      } catch (e) {
+        // The map is the extra bit: if it fails, the statistics above still stand.
+        notaMapa.textContent = "The map could not be loaded: " + (e && e.message ? e.message : "the server did not answer.");
+      }
+    }
+
+    $("#btn-actualizar").addEventListener("click", cargar);
+    $("#btn-salir").addEventListener("click", () => {
+      salir();
+      aviso.textContent = AVISO;
+      login.mostrarLogin("You have signed out.", "info");
+    });
+
+    $("#panel-cargando").hidden = true;
+    cargar();
+    document.documentElement.dataset.panel = "listo";
+  </script>
+</body>
+</html>

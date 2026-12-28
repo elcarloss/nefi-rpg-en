@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Visit Tracking - Nephi RPG</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Visit Tracking</h1>
+      <p class="sub" id="aviso-sesion">Only the administrator account can see this panel.</p>
+    </header>
+
+    <p id="panel-cargando" class="nota">Loading…</p>
+    <p id="panel-fallo" class="error" hidden>The panel could not be loaded: a file is missing or the browser is too old.</p>
+
+    <section id="login-screen" class="acceso" hidden>
+      <form class="cuenta" id="login-form" novalidate>
+        <h2>Sign in</h2>
+        <label class="cuenta-campo">
+          <span>Username</span>
+          <input type="text" id="login-usuario" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32">
+        </label>
+        <label class="cuenta-campo">
+          <span>Password</span>
+          <input type="password" id="login-clave" autocomplete="current-password" maxlength="128">
+        </label>
+        <p id="login-error" class="error" role="alert" hidden></p>
+        <button id="btn-login" type="submit">Sign in</button>
+        <p class="cuenta-nota">Your password does not leave this browser: a fingerprint is derived from it and the server only receives that fingerprint. If you already signed in to the game from this browser, it will not ask for the password again.</p>
+      </form>
+    </section>
+
+    <section id="app-screen" hidden>
+      <div class="acciones">
+        <button id="btn-actualizar" type="button">Refresh</button>
+        <button id="btn-salir" type="button">Sign out</button>
+        <span id="estado-carga" class="nota"></span>
+      </div>
+      <p id="panel-error" class="error" hidden></p>
+
+      <section class="tarjetas">
+        <div class="tarjeta">
+          <label class="etq" for="ip-buscador">IP or device</label>
+          <input type="search" id="ip-buscador" placeholder="Filter by IP" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="tarjeta">
+          <div class="etq">Current Chapter</div>
+          <div class="valor" id="capitulo-actual">—</div>
+        </div>
+        <div class="tarjeta">
+          <div class="etq">Last Heartbeat</div>
+          <div class="valor chico" id="latido-ultimo">—</div>
+        </div>
+        <div class="tarjeta">
+          <div class="etq">Last Visit Time</div>
+          <div class="valor chico" id="hora-ultima">—</div>
+        </div>
+      </section>
+
+      <h2>Visit History by IP</h2>
+      <div class="tabla" id="historial-ip"></div>
+
+      <h2>Statistics by Chapter</h2>
+      <div class="tabla" id="estadisticas-capitulo"></div>
+      <p class="nota">The times are those of the computer where the server runs. "Active today" and the statistics by chapter are computed with the 100 most recent sessions: those that started today are added up.</p>
+    </section>
+  </main>
+
+  <footer>
+    <a href="/">Back to the game</a> ·
+    <a href="stats-dashboard.html">Statistics Panel</a> ·
+    <a href="player-progress.html">My Progress</a>
+  </footer>
+
+  <script>
+    // If the module does not manage to start (a file is missing, the browser
+    // is too old), a warning is shown instead of leaving the page mute.
+    window.addEventListener("load", function () {
+      setTimeout(function () {
+        if (document.documentElement.dataset.panel === "listo") return;
+        var aviso = document.getElementById("panel-fallo");
+        if (aviso) aviso.hidden = false;
+      }, 4000);
+    });
+  </script>
+
+  <script type="module">
+    import {
+      $,
+      montarLogin,
+      sesionGuardada,
+      salir,
+      leerEstadisticas,
+      pintarTabla,
+      normalizar,
+      segundosDe,
+      duracion,
+      fechaDe,
+      hace,
+      horaLocal
+    } from "./src/admin/panel.js";
+
+    const login = montarLogin({ alEntrar: cargar });
+    const aviso = $("#aviso-sesion");
+    const estado = $("#estado-carga");
+    const error = $("#panel-error");
+    const filtro = $("#ip-buscador");
+    const AVISO = "Only the administrator account can see this panel.";
+    const REFRESCO = 30000;
+    let panel = null;
+    let temporizador = null;
+
+    function esHoy(fecha) {
+      if (!fecha) return false;
+      const hoy = new Date();
+      return fecha.getFullYear() === hoy.getFullYear()
+        && fecha.getMonth() === hoy.getMonth()
+        && fecha.getDate() === hoy.getDate();
+    }
+
+    // Adds up the time of the sessions that started today and belong to that
+    // visitor. The panel only brings "equipo o IP", so the visitor is known
+    // by their IP or by the name of their computer.
+    function activoHoy(visitante, sesiones) {
+      const identidades = [visitante.ip, visitante.equipo]
+        .filter((x) => x && x !== "—" && x !== "esta computadora");
+      let total = 0;
+      for (const sesion of sesiones) {
+        if (!identidades.includes(sesion["equipo o ip"])) continue;
+        if (!esHoy(fechaDe(sesion.inicio))) continue;
+        total += segundosDe(sesion.duracion);
+      }
+      return total;
+    }
+
+    function pintar() {
+      if (!panel) return;
+      const visitantes = panel.tablas[0] ? panel.tablas[0].filas : [];
+      const sesiones = panel.tablas[1] ? panel.tablas[1].filas : [];
+
+      // The server sorts the visitors by their last visit: the first one is
+      // the one that moved last.
+      const ultimo = visitantes[0];
+      $("#capitulo-actual").textContent = ultimo && ultimo.capitulo && ultimo.capitulo !== "—"
+        ? "Chapter " + ultimo.capitulo
+        : "—";
+      $("#latido-ultimo").textContent = ultimo ? hace(fechaDe(ultimo["ultima vez"])) : "—";
+      $("#hora-ultima").textContent = ultimo ? (ultimo["ultima vez"] || "—") : "—";
+
+      const texto = normalizar(filtro.value);
+      const filasIp = visitantes
+        .filter((v) => !texto || normalizar(v.ip + " " + v.equipo).includes(texto))
+        .map((v) => ({
+          ip: v.ip,
+          equipo: v.equipo,
+          visitas: v.visitas,
+          capitulo: v.capitulo,
+          "ultima vez": v["ultima vez"],
+          "activo hoy": duracion(activoHoy(v, sesiones))
+        }));
+      pintarTabla($("#historial-ip"), {
+        titulos: ["IP", "Device", "Visits", "Last chapter", "Last seen", "Active today"],
+        claves: ["ip", "equipo", "visitas", "capitulo", "ultima vez", "activo hoy"],
+        numericas: [false, false, true, true, false, true],
+        filas: filasIp,
+        vacia: texto ? "No visit matches the filter." : "There are no registered visits yet."
+      });
+
+      const porCapitulo = new Map();
+      for (const sesion of sesiones) {
+        const clave = sesion.capitulo && sesion.capitulo !== "—" ? sesion.capitulo : "—";
+        let grupo = porCapitulo.get(clave);
+        if (!grupo) {
+          grupo = { visitas: 0, visitantes: new Set(), segundos: 0 };
+          porCapitulo.set(clave, grupo);
+        }
+        grupo.visitas += 1;
+        grupo.visitantes.add(sesion["equipo o ip"]);
+        grupo.segundos += segundosDe(sesion.duracion);
+      }
+      const filasCapitulo = Array.from(porCapitulo.entries())
+        .sort((a, b) => (Number(a[0]) || 99) - (Number(b[0]) || 99))
+        .map(([clave, grupo]) => ({
+          capitulo: clave === "—" ? "No chapter" : "Chapter " + clave,
+          visitas: String(grupo.visitas),
+          visitantes: String(grupo.visitantes.size),
+          "tiempo total": duracion(grupo.segundos),
+          "duracion media": duracion(grupo.visitas ? grupo.segundos / grupo.visitas : 0)
+        }));
+      pintarTabla($("#estadisticas-capitulo"), {
+        titulos: ["Chapter", "Visits", "Unique visitors", "Total time", "Average duration"],
+        claves: ["capitulo", "visitas", "visitantes", "tiempo total", "duracion media"],
+        numericas: [false, true, true, true, true],
+        filas: filasCapitulo,
+        vacia: "There are no recorded sessions yet."
+      });
+    }
+
+    async function cargar() {
+      const sesion = sesionGuardada();
+      if (!sesion) {
+        aviso.textContent = AVISO;
+        login.mostrarLogin();
+        return;
+      }
+      login.mostrarApp();
+      aviso.textContent = "Session of " + sesion.nombre + " · it refreshes every 30 seconds";
+      error.hidden = true;
+      estado.textContent = "Loading…";
+      try {
+        panel = await leerEstadisticas(sesion.token);
+        pintar();
+        estado.textContent = "Updated at " + horaLocal();
+      } catch (e) {
+        estado.textContent = "";
+        if (e.estado === 401 || e.estado === 403) {
+          if (e.estado === 401) salir();
+          aviso.textContent = AVISO;
+          login.mostrarLogin(e.message);
+          return;
+        }
+        error.textContent = e.message || "The visits could not be loaded.";
+        error.hidden = false;
+      }
+    }
+
+    // While the panel is in view the server is asked again.
+    function programarRefresco() {
+      clearInterval(temporizador);
+      temporizador = setInterval(() => {
+        if (document.hidden || $("#app-screen").hidden) return;
+        cargar();
+      }, REFRESCO);
+    }
+
+    filtro.addEventListener("input", pintar);
+    $("#btn-actualizar").addEventListener("click", cargar);
+    $("#btn-salir").addEventListener("click", () => {
+      salir();
+      aviso.textContent = AVISO;
+      login.mostrarLogin("You have signed out.", "info");
+    });
+
+    $("#panel-cargando").hidden = true;
+    cargar();
+    programarRefresco();
+    document.documentElement.dataset.panel = "listo";
+  </script>
+</body>
+</html>

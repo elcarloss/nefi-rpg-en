@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The same background the game uses, so that no flash is seen at startup. -->
+    <color name="fondo">#0D0A07</color>
+</resources>

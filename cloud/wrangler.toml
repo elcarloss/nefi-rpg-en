@@ -1,0 +1,16 @@
+name = "nefi-rpg"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+
+# The KV space where the accounts and the encrypted games live.
+# The id comes from "wrangler kv namespace create NEFI --update-config --binding NEFI".
+[[kv_namespaces]]
+binding = "NEFI"
+id = "f35665be5d744719863d2da3f876cb48"
+
+# The game is served from the same Worker: that way the API and the files are in
+# the same origin and there is no need to allow Access-Control anywhere.
+[assets]
+directory = "../"
+binding = "ASSETS"
+run_worker_first = true

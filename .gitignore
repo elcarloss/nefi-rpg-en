@@ -1,0 +1,43 @@
+# System
+.DS_Store
+Thumbs.db
+
+# Node
+node_modules/
+npm-debug.log*
+yarn-error.log*
+
+# Wrangler: the local state of the Worker and its development KV
+.wrangler/
+package-lock.json
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Editors
+.vscode/
+.idea/
+*.swp
+
+# Game file system (do not version saved games)
+*.save
+*.save.json
+
+# Visit statistics of the server (they contain IP addresses)
+visitas.json
+nube_local.json
+
+# The models from before the new anatomy: they are in the git history
+models/anteriores/
+
+# Android: the APK is generated when compiling and the SDK path belongs to each machine
+android/local.properties
+android/.gradle/
+android/build/
+android/app/build/
+android/.idea/
+*.apk
+*.aab

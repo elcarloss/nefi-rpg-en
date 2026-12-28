@@ -1,0 +1,412 @@
+// Game sound: short notices, continuous ambience and music by chapter.
+import { crearAmbientes, ambienteDeCapitulo, ruidoBlanco } from "./ambientes.js";
+
+export function crearAudio() {
+  let ctx = null;
+  let maestro = null;
+  let viento = null;
+  let ambientes = null;
+  let capituloActual = null;
+  let activo = true;
+
+  function iniciar() {
+    if (ctx || !activo) return;
+    try {
+      const Clase = window.AudioContext || window.webkitAudioContext;
+      if (!Clase) return;
+      ctx = new Clase();
+      maestro = ctx.createGain();
+      maestro.gain.value = 0.5;
+      maestro.connect(ctx.destination);
+
+      // Wind: filtered noise with a slow sway.
+      const largo = ctx.sampleRate * 3;
+      const buffer = ctx.createBuffer(1, largo, ctx.sampleRate);
+      const datos = buffer.getChannelData(0);
+      let semilla = 12345;
+      for (let i = 0; i < largo; i++) {
+        semilla = (semilla * 1103515245 + 12345) % 2147483648;
+        datos[i] = (semilla / 1073741824 - 1) * 0.5;
+      }
+      const fuente = ctx.createBufferSource();
+      fuente.buffer = buffer;
+      fuente.loop = true;
+      const filtro = ctx.createBiquadFilter();
+      filtro.type = "bandpass";
+      filtro.frequency.value = 420;
+      filtro.Q.value = 0.6;
+      const ganancia = ctx.createGain();
+      ganancia.gain.value = 0.05;
+      const lfo = ctx.createOscillator();
+      lfo.frequency.value = 0.08;
+      const lfoGanancia = ctx.createGain();
+      lfoGanancia.gain.value = 0.03;
+      lfo.connect(lfoGanancia);
+      lfoGanancia.connect(ganancia.gain);
+      fuente.connect(filtro);
+      filtro.connect(ganancia);
+      ganancia.connect(maestro);
+      fuente.start();
+      lfo.start();
+      viento = { fuente, ganancia, filtro };
+      ambientes = crearAmbientes(ctx, maestro);
+      // If a chapter had already been requested before starting the audio, apply it now.
+      if (capituloActual) {
+        try { ambientes.cambiar(ambienteDeCapitulo(capituloActual)); } catch (e) { /* no ambience */ }
+      }
+    } catch (e) {
+      ctx = null;
+    }
+  }
+
+  function tono(frecuencia, duracion, tipo = "sine", volumen = 0.12, retraso = 0) {
+    if (!ctx || !activo) return;
+    try {
+      const ahora = ctx.currentTime + retraso;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = tipo;
+      osc.frequency.value = frecuencia;
+      g.gain.setValueAtTime(0.0001, ahora);
+      g.gain.exponentialRampToValueAtTime(volumen, ahora + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, ahora + duracion);
+      osc.connect(g);
+      g.connect(maestro);
+      osc.start(ahora);
+      osc.stop(ahora + duracion + 0.05);
+    } catch (e) {
+      /* no sound */
+    }
+  }
+
+  return {
+    iniciar,
+    get contexto() {
+      return ctx;
+    },
+    get ambientes() {
+      return ambientes;
+    },
+    get activo() {
+      return activo;
+    },
+    alternar() {
+      activo = !activo;
+      if (maestro) maestro.gain.value = activo ? 0.5 : 0;
+      if (activo) {
+        iniciar();
+        // We recover the ambience of the chapter we are in.
+        if (ctx && ambientes && capituloActual) {
+          try { ambientes.cambiar(ambienteDeCapitulo(capituloActual)); } catch (e) { /* no ambience */ }
+        }
+      } else if (ambientes) {
+        ambientes.silenciar();
+      }
+      return activo;
+    },
+    clic() {
+      tono(520, 0.07, "triangle", 0.05);
+    },
+    // The levels rise: two notes that open up, like a breath of air.
+    sube() {
+      tono(587, 0.12, "sine", 0.05);
+      tono(880, 0.22, "sine", 0.04, 0.07);
+    },
+    // And they fall: the same tone, but dropping.
+    baja() {
+      tono(392, 0.14, "sine", 0.05);
+      tono(294, 0.26, "sine", 0.045, 0.08);
+    },
+    // A dry hit: the body, an arrow, the mallet.
+    golpe() {
+      tono(150, 0.16, "square", 0.05);
+      tono(90, 0.24, "sine", 0.06, 0.02);
+    },
+    // A step on the sand or the ground: a short, dry noise.
+    pasoSuave() {
+      if (!ctx || !activo) return;
+      try {
+        const fuente = ctx.createBufferSource();
+        fuente.buffer = ruidoBlanco(ctx, 0.16, 993);
+        const filtro = ctx.createBiquadFilter();
+        filtro.type = "bandpass";
+        filtro.frequency.value = 520;
+        filtro.Q.value = 0.9;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.045, ctx.currentTime + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.15);
+        fuente.connect(filtro);
+        filtro.connect(g);
+        g.connect(maestro);
+        fuente.start();
+        fuente.stop(ctx.currentTime + 0.17);
+      } catch (e) {
+        /* no sound */
+      }
+    },
+    // The wood of the boat creaking with the swell.
+    crujido() {
+      if (!ctx || !activo) return;
+      try {
+        const fuente = ctx.createBufferSource();
+        fuente.buffer = ruidoBlanco(ctx, 0.9, 4477);
+        const filtro = ctx.createBiquadFilter();
+        filtro.type = "lowpass";
+        filtro.frequency.setValueAtTime(700, ctx.currentTime);
+        filtro.frequency.exponentialRampToValueAtTime(180, ctx.currentTime + 0.85);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.05, ctx.currentTime + 0.12);
+        g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.85);
+        fuente.connect(filtro);
+        filtro.connect(g);
+        g.connect(maestro);
+        fuente.start();
+        fuente.stop(ctx.currentTime + 0.9);
+      } catch (e) {
+        /* no sound */
+      }
+    },
+    paso() {
+      tono(392, 0.25, "sine", 0.09);
+      tono(587, 0.35, "sine", 0.07, 0.12);
+    },
+    campana() {
+      tono(784, 1.1, "sine", 0.09);
+      tono(1175, 1.3, "sine", 0.05, 0.08);
+      tono(1568, 1.5, "sine", 0.03, 0.16);
+    },
+    tension() {
+      tono(110, 0.9, "sawtooth", 0.05);
+      tono(104, 0.9, "sawtooth", 0.04, 0.05);
+    },
+    // Adjusts the landscape to the hour and to the scene of the current step,
+    // without changing the music if the chapter is still the same.
+    ambiente(hora, escena) {
+      if (!ctx || !ambientes) return;
+      try {
+        ambientes.ajustar(hora, escena);
+      } catch (e) {
+        /* no ambience */
+      }
+    },
+    // Changes the music and the landscape according to the chapter we are in.
+    capitulo(id) {
+      capituloActual = id;
+      if (!ctx || !ambientes) return;
+      try {
+        // A new chapter starts without the music of an event nor that of the chase.
+        ambientes.evento(null);
+        ambientes.intensidad(0);
+        ambientes.cambiar(ambienteDeCapitulo(id));
+      } catch (e) {
+        /* no ambience */
+      }
+    },
+    // Action music for the important events (the challenges): it replaces the
+    // chapter music while the event lasts.
+    accion(activa) {
+      if (!ctx || !ambientes) return;
+      try {
+        ambientes.evento(activa ? "accion" : null);
+      } catch (e) {
+        /* no ambience */
+      }
+    },
+    // Intensity of the melody, from 0 to 1, when they pursue Nephi.
+    intensidad(nivel) {
+      if (!ctx || !ambientes) return;
+      try {
+        ambientes.intensidad(nivel);
+      } catch (e) {
+        /* no ambience */
+      }
+    },
+
+    // --- Sound effects of chapters 5 to 8 ---
+    // A rising arpeggio: the appearance of the Liahona.
+    liahona() {
+      const base = 440;
+      [0, 4, 7, 12, 16].forEach((semi, i) => {
+        tono(base * Math.pow(2, semi / 12), 0.5, "sine", 0.07, i * 0.11);
+      });
+      tono(base * 0.5, 1.6, "triangle", 0.05, 0.02);
+    },
+    // The running water: the spring and the river of the vision.
+    agua() {
+      if (!ctx || !activo) return;
+      try {
+        const fuente = ctx.createBufferSource();
+        fuente.buffer = ruidoBlanco(ctx, 1.6, 7723);
+        const filtro = ctx.createBiquadFilter();
+        filtro.type = "bandpass";
+        filtro.frequency.setValueAtTime(900, ctx.currentTime);
+        filtro.frequency.exponentialRampToValueAtTime(1700, ctx.currentTime + 0.6);
+        filtro.frequency.exponentialRampToValueAtTime(700, ctx.currentTime + 1.5);
+        filtro.Q.value = 1.1;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.05, ctx.currentTime + 0.18);
+        g.gain.setValueAtTime(0.05, ctx.currentTime + 1.1);
+        g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 1.55);
+        fuente.connect(filtro);
+        filtro.connect(g);
+        g.connect(maestro);
+        fuente.start();
+        fuente.stop(ctx.currentTime + 1.6);
+      } catch (e) {
+        /* no sound */
+      }
+    },
+    // The fruit of life: a sweet note and a glint.
+    fruto() {
+      tono(784, 0.4, "sine", 0.08);
+      tono(1046, 0.6, "sine", 0.06, 0.1);
+      tono(1318, 0.8, "triangle", 0.04, 0.22);
+    },
+    // The writing on the plates: the scraping of the stylus.
+    escribir() {
+      for (let i = 0; i < 6; i++) {
+        tono(1200 + i * 90, 0.05, "triangle", 0.035, i * 0.13);
+      }
+    },
+    // The sun rising over the dunes.
+    amanecer() {
+      [392, 494, 587, 784].forEach((f, i) => {
+        tono(f, 1.2, "sine", 0.06, i * 0.22);
+      });
+    },
+    // The chains that bind you and the creaking of the wood.
+    cadenas() {
+      if (!ctx || !activo) return;
+      try {
+        for (let i = 0; i < 7; i++) {
+          const g = ctx.createGain();
+          const ini = ctx.currentTime + i * 0.09;
+          g.gain.setValueAtTime(0.0001, ini);
+          g.gain.exponentialRampToValueAtTime(0.06, ini + 0.01);
+          g.gain.exponentialRampToValueAtTime(0.0001, ini + 0.11);
+          g.connect(maestro);
+          for (let k = 0; k < 3; k++) {
+            const osc = ctx.createOscillator();
+            osc.type = "square";
+            osc.frequency.value = 620 + k * 340 + i * 45;
+            osc.connect(g);
+            osc.start(ini);
+            osc.stop(ini + 0.12);
+          }
+        }
+      } catch (e) {
+        /* no sound */
+      }
+    },
+    // The hand of the Lord that frees you from the bonds: a chord that opens.
+    desatado() {
+      [261, 329, 392, 523].forEach((f, i) => {
+        tono(f, 1.5, "sine", 0.06, i * 0.08);
+      });
+      tono(1046, 2.0, "sine", 0.04, 0.4);
+    },
+    // The mist of darkness: a deep hum that drowns the harmonics.
+    tinieblas() {
+      tono(72, 1.6, "sawtooth", 0.045);
+      tono(68, 1.6, "sawtooth", 0.035, 0.05);
+      tono(96, 1.2, "triangle", 0.025, 0.2);
+    },
+    // The earth turned over when sowing.
+    sembrar() {
+      if (!ctx || !activo) return;
+      try {
+        const fuente = ctx.createBufferSource();
+        fuente.buffer = ruidoBlanco(ctx, 0.7, 5150);
+        const filtro = ctx.createBiquadFilter();
+        filtro.type = "lowpass";
+        filtro.frequency.value = 700;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.06, ctx.currentTime + 0.1);
+        g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.65);
+        fuente.connect(filtro);
+        filtro.connect(g);
+        g.connect(maestro);
+        fuente.start();
+        fuente.stop(ctx.currentTime + 0.7);
+      } catch (e) {
+        /* no sound */
+      }
+    },
+    // The voice of the Lord in the vision.
+    voz() {
+      [330, 330, 392, 392, 440, 330].forEach((f, i) => {
+        tono(f, 0.32, "sine", 0.055, i * 0.2);
+      });
+    },
+    // The calm sea: the swell that reaches the shore.
+    olas() {
+      if (!ctx || !activo) return;
+      try {
+        const fuente = ctx.createBufferSource();
+        fuente.buffer = ruidoBlanco(ctx, 2.4, 3311);
+        const filtro = ctx.createBiquadFilter();
+        filtro.type = "lowpass";
+        filtro.frequency.setValueAtTime(300, ctx.currentTime);
+        filtro.frequency.exponentialRampToValueAtTime(900, ctx.currentTime + 1.1);
+        filtro.frequency.exponentialRampToValueAtTime(260, ctx.currentTime + 2.3);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.07, ctx.currentTime + 0.9);
+        g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 2.35);
+        fuente.connect(filtro);
+        filtro.connect(g);
+        g.connect(maestro);
+        fuente.start();
+        fuente.stop(ctx.currentTime + 2.4);
+      } catch (e) {
+        /* no sound */
+      }
+    },
+    // The storm: the thunder and the wind that unleashes it.
+    tormenta() {
+      if (!ctx || !activo) return;
+      try {
+        const fuente = ctx.createBufferSource();
+        fuente.buffer = ruidoBlanco(ctx, 3.2, 8821);
+        const filtro = ctx.createBiquadFilter();
+        filtro.type = "lowpass";
+        filtro.frequency.setValueAtTime(1400, ctx.currentTime);
+        filtro.frequency.exponentialRampToValueAtTime(180, ctx.currentTime + 2.8);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.11, ctx.currentTime + 0.12);
+        g.gain.exponentialRampToValueAtTime(0.03, ctx.currentTime + 1.2);
+        g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 3.1);
+        fuente.connect(filtro);
+        filtro.connect(g);
+        g.connect(maestro);
+        fuente.start();
+        fuente.stop(ctx.currentTime + 3.2);
+      } catch (e) {
+        /* no sound */
+      }
+      tono(58, 2.2, "sawtooth", 0.05, 0.05);
+    },
+    // The mallet on the wood: the work of the shipyard.
+    madera() {
+      for (let i = 0; i < 4; i++) {
+        tono(180 + (i % 2) * 40, 0.09, "square", 0.06, i * 0.32);
+        tono(90, 0.12, "triangle", 0.07, i * 0.32);
+      }
+    },
+    // Stops the sound while the app or the tab is in the background.
+    suspender() {
+      if (ctx && ctx.state === "running") ctx.suspend().catch(() => {});
+    },
+    reanudar() {
+      if (ctx && ctx.state === "suspended") ctx.resume().catch(() => {});
+    },
+    silenciarAmbientes() {
+      if (ambientes) ambientes.silenciar();
+    }
+  };
+}

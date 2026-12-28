@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# Starts the game: brings up the server if needed and opens the browser.
+#
+# Usage: ./play [port] [ip]      (8766 and the private IP of the network by default)
+set -euo pipefail
+
+RAIZ="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+PUERTO="${1:-8766}"
+IP="${2:-}"
+
+# Private IP of the local network: the same one the server detects.
+IP_RED="$(python3 -c 'import socket
+s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+try:
+    s.connect(("1.1.1.1", 80))
+    print(s.getsockname()[0])
+except OSError:
+    pass
+finally:
+    s.close()' 2>/dev/null || true)"
+case "$IP_RED" in
+  ""|127.*) IP_RED="" ;;
+esac
+
+URL="http://127.0.0.1:${PUERTO}/"
+URL_RED=""
+if [ -n "$IP_RED" ]; then
+  case "$IP" in
+    ""|"$IP_RED"|0.0.0.0) URL_RED="http://${IP_RED}:${PUERTO}/" ;;
+    *) URL_RED="http://${IP}:${PUERTO}/" ;;
+  esac
+fi
+
+# The server already answers with the game (for instance, from a previous run).
+es_el_juego() {
+  curl -fsS --max-time 2 "${1}package.json" 2>/dev/null | grep -q '"name": "nefi-rpg"'
+}
+
+abrir_navegador() {
+  if command -v xdg-open >/dev/null 2>&1 && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
+    xdg-open "$URL" >/dev/null 2>&1 &
+  else
+    echo "Open this address in your browser: $URL"
+  fi
+}
+
+mostrar() {
+  echo "  On this computer: $URL"
+  if [ -n "$URL_RED" ]; then
+    if es_el_juego "$URL_RED"; then
+      echo "  On the local network: $URL_RED"
+    else
+      echo "  The local network does not answer at $URL_RED (the running server is an old one)"
+    fi
+  fi
+  echo "  Statistics:           ${URL}estadisticas"
+}
+
+if es_el_juego "$URL"; then
+  echo "The game is already running."
+  mostrar
+  abrir_navegador
+  exit 0
+fi
+
+if ! command -v python3 >/dev/null 2>&1; then
+  echo "python3 is missing, and that is what the game server uses." >&2
+  exit 1
+fi
+
+cd "$RAIZ"
+nohup python3 tools/servidor.py "$PUERTO" ${IP:+"$IP"} >/dev/null 2>&1 &
+disown 2>/dev/null || true
+
+for _ in $(seq 1 50); do
+  if es_el_juego "$URL"; then
+    echo "Game ready."
+    mostrar
+    abrir_navegador
+    exit 0
+  fi
+  sleep 0.1
+done
+
+echo "The server could not be started on port $PUERTO." >&2
+echo "To see the error: python3 tools/servidor.py $PUERTO" >&2
+exit 1

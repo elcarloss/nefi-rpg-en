@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Model viewer</title>
+<style>html,body{margin:0;background:#111;color:#ccc;font:12px system-ui}
+#ayuda{padding:6px 10px}canvas{display:block}</style></head>
+<body>
+<div id="ayuda">Viewer of the 3D models of the characters.
+  Parameters: <code>?m=nefi.glb</code> (model), <code>&amp;d=models/anteriores/</code> (folder),
+  <code>&amp;z=1.8</code> (camera distance), <code>&amp;y=1.55</code> (height it looks at),
+  <code>&amp;a=3.14</code> (model rotation in radians),
+  <code>&amp;c=caminar&amp;t=0.4</code> (clip frozen at that instant).</div>
+<script type="importmap">{"imports":{"three":"/vendor/three.module.js","three/addons/":"/vendor/addons/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const params = new URLSearchParams(location.search);
+const archivo = params.get('m') || 'nefi.glb';
+const carpeta = (params.get('d') || 'models/').replace(/^\/+/, '');
+const zoom = Number(params.get('z') || 3.2);
+const alto = Number(params.get('y') || 0.95);
+const angulo = Number(params.get('a') || 0);
+const clip = params.get('c');
+const instante = Number(params.get('t') || 0);
+const W = 520, H = 760;
+const renderer = new THREE.WebGLRenderer({antialias:true, preserveDrawingBuffer:true});
+renderer.setSize(W,H);
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x223344);
+const cam = new THREE.PerspectiveCamera(35, W/H, 0.01, 100);
+cam.position.set(0, alto, zoom);
+cam.lookAt(0, alto, 0);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x334455, 1.2));
+const key = new THREE.DirectionalLight(0xffffff, 2.0); key.position.set(2,3,3); scene.add(key);
+const fill = new THREE.DirectionalLight(0xffffff, 0.6); fill.position.set(-3,1,2); scene.add(fill);
+// The model: it is kept aside so it can be turned without touching the lights.
+let modelo = null;
+new GLTFLoader().load('/'+carpeta+archivo, (gltf)=>{
+  modelo = gltf.scene;
+  modelo.rotation.y = angulo;
+  scene.add(modelo);
+  const box = new THREE.Box3().setFromObject(gltf.scene);
+  console.log('bbox', JSON.stringify({min:box.min,max:box.max}));
+  // A frozen clip: it serves to see how the model looks in motion.
+  if (clip) {
+    const anim = (gltf.animations || []).find((a) => a.name === clip);
+    if (anim) {
+      const mixer = new THREE.AnimationMixer(modelo);
+      const accion = mixer.clipAction(anim);
+      accion.play();
+      mixer.setTime(instante);
+      modelo.updateMatrixWorld(true);
+    } else {
+      console.log('no clip', clip);
+    }
+  }
+  window.__listo = true;
+});
+window.__girar = (a)=>{ if (modelo) modelo.rotation.y = a; };
+// The model is also at hand, so pieces can be hidden while reviewing.
+window.__modelo = ()=>modelo;
+window.__piezas = (nombres)=>{ if (!modelo) return; modelo.traverse((o)=>{ if (o.isMesh && nombres.includes(o.name)) o.visible = false; }); };
+function loop(){ requestAnimationFrame(loop); renderer.render(scene,cam); }
+loop();
+</script></body></html>

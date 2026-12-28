@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Player Progress - Nephi RPG</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>My Progress in Nephi RPG</h1>
+      <p class="sub" id="aviso-sesion">Sign in with your game account to see your progress.</p>
+    </header>
+
+    <p id="panel-cargando" class="nota">Loading…</p>
+    <p id="panel-fallo" class="error" hidden>The panel could not be loaded: a file is missing or the browser is too old.</p>
+
+    <section id="login-screen" class="acceso" hidden>
+      <form class="cuenta" id="login-form" novalidate>
+        <h2>Sign in</h2>
+        <label class="cuenta-campo">
+          <span>Username</span>
+          <input type="text" id="login-usuario" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32">
+        </label>
+        <label class="cuenta-campo">
+          <span>Password</span>
+          <input type="password" id="login-clave" autocomplete="current-password" maxlength="128">
+        </label>
+        <p id="login-error" class="error" role="alert" hidden></p>
+        <button id="btn-login" type="submit">Sign in</button>
+        <p class="cuenta-nota">Your password does not leave this browser: a fingerprint is derived from it and the server only receives that fingerprint. If you already signed in to the game from this browser, it will not ask for the password again.</p>
+      </form>
+    </section>
+
+    <section id="app-screen" hidden>
+      <div class="acciones">
+        <button id="btn-actualizar" type="button">Refresh</button>
+        <button id="btn-salir" type="button">Sign out</button>
+        <a href="/">Go to the game</a>
+        <span id="estado-carga" class="nota"></span>
+      </div>
+      <p id="panel-error" class="error" hidden></p>
+
+      <section>
+        <h2>Game Status</h2>
+        <div id="estado-partida" class="bloque">Loading…</div>
+        <p id="nota-local" class="aviso" hidden></p>
+      </section>
+
+      <div id="contenido-partida" hidden>
+        <section>
+          <h2>Current Chapter</h2>
+          <div class="capitulo-actual" id="capitulo-actual">—</div>
+          <p class="nota" id="capitulo-cita"></p>
+          <p id="objetivo-actual"></p>
+        </section>
+
+        <section>
+          <h2>Completed Chapters</h2>
+          <div class="rejilla-capitulos" id="capitulos-completados"></div>
+          <p class="nota" id="resumen-capitulos"></p>
+          <p class="nota">Green: completed. Gold: in progress. Faded: still locked.</p>
+        </section>
+
+        <section>
+          <h2>Personal Statistics</h2>
+          <div class="tarjetas">
+            <div class="tarjeta">
+              <div class="etq">Faith</div>
+              <div class="valor" id="stat-fe">—</div>
+            </div>
+            <div class="tarjeta">
+              <div class="etq">Obedience</div>
+              <div class="valor" id="stat-obediencia">—</div>
+            </div>
+            <div class="tarjeta">
+              <div class="etq">Love</div>
+              <div class="valor" id="stat-amor">—</div>
+            </div>
+            <div class="tarjeta">
+              <div class="etq">Journal Entries</div>
+              <div class="valor" id="stat-diario">—</div>
+            </div>
+            <div class="tarjeta">
+              <div class="etq">Items</div>
+              <div class="valor" id="stat-objetos">—</div>
+            </div>
+            <div class="tarjeta">
+              <div class="etq">Highest chapter</div>
+              <div class="valor" id="stat-max">—</div>
+            </div>
+          </div>
+        </section>
+
+        <section>
+          <h2>Inventory</h2>
+          <div class="chips" id="inventario"></div>
+        </section>
+
+        <section>
+          <h2>Nephi's Journal</h2>
+          <div id="diario"></div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <a href="/">Back to the game</a> ·
+    <a href="stats-dashboard.html">Statistics Panel</a> ·
+    <a href="visit-tracking.html">Visit Tracking</a>
+  </footer>
+
+  <script>
+    // If the module does not manage to start (a file is missing, the browser
+    // is too old), a warning is shown instead of leaving the page mute.
+    window.addEventListener("load", function () {
+      setTimeout(function () {
+        if (document.documentElement.dataset.panel === "listo") return;
+        var aviso = document.getElementById("panel-fallo");
+        if (aviso) aviso.hidden = false;
+      }, 4000);
+    });
+  </script>
+
+  <script type="module">
+    import { CAPITULOS, OBJETOS } from "./src/data/script.js";
+    import { cargarGuardado } from "./src/engine/guardado.js";
+    import {
+      $,
+      montarLogin,
+      sesionGuardada,
+      salir,
+      leerPartida,
+      fechaHora,
+      hace,
+      horaLocal
+    } from "./src/admin/panel.js";
+
+    const login = montarLogin({ alEntrar: cargar });
+    const aviso = $("#aviso-sesion");
+    const estado = $("#estado-carga");
+    const error = $("#panel-error");
+    const AVISO = "Sign in with your game account to see your progress.";
+
+    function parrafo(contenedor, texto) {
+      const p = document.createElement("p");
+      p.textContent = texto;
+      contenedor.appendChild(p);
+    }
+
+    function pintarCapitulos(est, maxCapitulo) {
+      const rejilla = $("#capitulos-completados");
+      rejilla.textContent = "";
+      let completados = 0;
+      for (const cap of CAPITULOS) {
+        const terminado = cap.id < est.capitulo || (cap.id === est.capitulo && !!est.terminado);
+        const actual = cap.id === est.capitulo && !est.terminado;
+        const bloqueado = cap.id > maxCapitulo;
+        const celda = document.createElement("div");
+        celda.className = "capitulo"
+          + (terminado ? " hecho" : actual ? " actual" : bloqueado ? " bloqueado" : "");
+        celda.title = cap.id + ". " + cap.titulo
+          + (terminado ? " (completed)" : actual ? " (in progress)" : bloqueado ? " (locked)" : " (available)");
+        celda.textContent = String(cap.id);
+        rejilla.appendChild(celda);
+        if (terminado) completados += 1;
+      }
+      $("#resumen-capitulos").textContent = completados + " of " + CAPITULOS.length + " chapters completed.";
+    }
+
+    function pintarInventario(inventario) {
+      const contenedor = $("#inventario");
+      contenedor.textContent = "";
+      if (!inventario.length) {
+        parrafo(contenedor, "You carry no items.");
+        return;
+      }
+      for (const id of inventario) {
+        const chip = document.createElement("span");
+        chip.className = "chip";
+        chip.textContent = OBJETOS[id] || id;
+        contenedor.appendChild(chip);
+      }
+    }
+
+    function pintarDiario(entradas) {
+      const diario = $("#diario");
+      diario.textContent = "";
+      if (!entradas.length) {
+        parrafo(diario, "There are no journal entries yet.");
+        return;
+      }
+      for (const entrada of entradas) {
+        const fila = document.createElement("div");
+        fila.className = "diario-item";
+        const ref = document.createElement("span");
+        ref.className = "diario-ref";
+        ref.textContent = entrada.ref || "";
+        const texto = document.createElement("span");
+        texto.textContent = entrada.texto || "";
+        fila.appendChild(ref);
+        fila.appendChild(texto);
+        diario.appendChild(fila);
+      }
+    }
+
+    function pintarPartida(partida, sesion) {
+      const datos = partida.datos || {};
+      const est = datos.estado || {};
+      const cap = CAPITULOS.find((c) => c.id === est.capitulo) || null;
+      const maxCapitulo = Math.max(Number(datos.maxCapitulo) || 1, Number(est.capitulo) || 1);
+      const paso = cap && Array.isArray(cap.pasos) ? cap.pasos[est.paso] : null;
+
+      const bloque = $("#estado-partida");
+      bloque.textContent = "";
+      parrafo(bloque, "Game saved in the cloud on " + fechaHora(partida.actualizado)
+        + " (" + hace(new Date(partida.actualizado)) + ").");
+      parrafo(bloque, "You are in chapter " + (est.capitulo || "—") + " of " + CAPITULOS.length + ".");
+
+      $("#capitulo-actual").textContent = cap ? cap.id + ". " + cap.titulo : "—";
+      $("#capitulo-cita").textContent = cap ? cap.cita : "";
+      let objetivo = "—";
+      if (est.terminado) {
+        objetivo = "Chapter completed. Explore the place as much as you like.";
+      } else if (paso && paso.objetivo) {
+        objetivo = paso.objetivo;
+        if ((paso.requeridos || 1) > 1) {
+          objetivo += " (" + Math.min(est.progreso || 0, paso.requeridos) + " of " + paso.requeridos + ")";
+        }
+      }
+      $("#objetivo-actual").textContent = objetivo;
+
+      pintarCapitulos(est, maxCapitulo);
+      $("#stat-fe").textContent = String(est.fe || 0);
+      $("#stat-obediencia").textContent = String(est.obediencia || 0);
+      $("#stat-amor").textContent = String(est.amor || 0);
+      $("#stat-diario").textContent = String(Array.isArray(est.diario) ? est.diario.length : 0);
+      $("#stat-objetos").textContent = String(Array.isArray(est.inventario) ? est.inventario.length : 0);
+      $("#stat-max").textContent = String(maxCapitulo);
+      pintarInventario(Array.isArray(est.inventario) ? est.inventario : []);
+      pintarDiario(Array.isArray(est.diario) ? est.diario : []);
+
+      // If there is a newer copy in this browser than in the cloud, a notice
+      // is shown: the game will upload it as soon as it is opened.
+      const nota = $("#nota-local");
+      const local = cargarGuardado(sesion.nombre);
+      if (local && local.estado && (Number(local.actualizado) || 0) > (partida.actualizado || 0)) {
+        nota.textContent = "This browser has a more recent copy (chapter "
+          + local.estado.capitulo + ", saved on " + fechaHora(local.actualizado)
+          + ") that has not been uploaded yet. Open the game to sync it.";
+        nota.hidden = false;
+      } else {
+        nota.hidden = true;
+      }
+      $("#contenido-partida").hidden = false;
+    }
+
+    function pintarSinPartida(texto) {
+      $("#estado-partida").textContent = texto;
+      $("#contenido-partida").hidden = true;
+      $("#nota-local").hidden = true;
+    }
+
+    async function cargar() {
+      const sesion = sesionGuardada();
+      if (!sesion) {
+        aviso.textContent = AVISO;
+        login.mostrarLogin();
+        return;
+      }
+      login.mostrarApp();
+      aviso.textContent = "Session of " + sesion.nombre;
+      error.hidden = true;
+      estado.textContent = "Loading…";
+      try {
+        const partida = await leerPartida(sesion.token, sesion.clave);
+        if (partida) {
+          pintarPartida(partida, sesion);
+        } else {
+          pintarSinPartida("There is no saved game in the cloud for this account yet.");
+        }
+        estado.textContent = "Updated at " + horaLocal();
+      } catch (e) {
+        estado.textContent = "";
+        if (e.estado === 401) {
+          salir();
+          aviso.textContent = AVISO;
+          login.mostrarLogin(e.message);
+          return;
+        }
+        if (e.estado === 409) {
+          pintarSinPartida("The saved game could not be read.");
+        }
+        error.textContent = e.message || "The saved game could not be loaded.";
+        error.hidden = false;
+      }
+    }
+
+    $("#btn-actualizar").addEventListener("click", cargar);
+    $("#btn-salir").addEventListener("click", () => {
+      salir();
+      aviso.textContent = AVISO;
+      login.mostrarLogin("You have signed out.", "info");
+    });
+
+    $("#panel-cargando").hidden = true;
+    cargar();
+    document.documentElement.dataset.panel = "listo";
+  </script>
+</body>
+</html>
