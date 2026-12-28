@@ -1,5 +1,8 @@
 # Nephi's Journey
 
+> English version of the game. The Spanish original, which is the base for this version,
+> lives in [`elcarloss/nefi-rpg`](https://github.com/elcarloss/nefi-rpg).
+
 A 3D role-playing game in the browser based on **1 Nephi, chapters 1 to 22** of the Book of Mormon.
 
 You explore a three-dimensional world as you go through Nephi's story: Lehi's visions,
