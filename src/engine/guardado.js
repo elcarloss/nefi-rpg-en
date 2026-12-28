@@ -4,8 +4,12 @@
 // play on the same device without stepping on each other. The old slot (the one the
 // game used before accounts) is kept so it can be imported.
 
-const CLAVE_LOCAL = "nefi-rpg-v1";
-const PREFIJO = "nefi-rpg-partida-";
+// This version has its own slots: the Spanish version (elcarloss/nefi-rpg)
+// uses "nefi-rpg-v1" and "nefi-rpg-partida-", and both can be opened in the
+// same browser. If they shared the keys, one version would overwrite the
+// saved game of the other.
+const CLAVE_LOCAL = "nefi-rpg-en-v1";
+const PREFIJO = "nefi-rpg-en-partida-";
 
 function memoria() {
   try {

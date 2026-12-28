@@ -16,7 +16,7 @@ import sys
 import urllib.error
 import urllib.request
 
-BASE = "https://nefi-rpg.davburgos7.workers.dev"
+BASE = "https://nefi-rpg-en.davburgos7.workers.dev"
 USUARIO = os.environ.get("NEFI_USUARIO", "calarcon")
 LOCAL = os.environ.get("NEFI_LOCAL", "/home/calarcon/Proyectos/nefi-rpg/nube_local.json")
 

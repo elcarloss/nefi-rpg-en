@@ -30,14 +30,14 @@ game goes from 16 KB to about 6 KB.
 
 | Key | What it stores | Expires |
 | --- | --- | --- |
-| `u:<usuario>` | The record: salt, iterations and fingerprint | No |
+| `u:<user>` | The record: salt, iterations and fingerprint | No |
 | `s:<token>` | The open session | 30 days |
-| `p:<usuario>` | The encrypted game | No |
-| `n:<dia>` | How many accounts have been created that day, all over the world | 2 days |
-| `rl:<ip>:<dia>` | How many accounts have been created from that computer | 2 days |
-| `fi:<ip>:<dia>` | How many attempts have failed from that computer | 2 days |
-| `vi:<ip>:<dia>` | How many visit notices have arrived from that computer | 2 days |
-| `v:<sesion>` | The visits to the game: user, IP, country, browser and time | 30 days |
+| `p:<user>` | The encrypted game | No |
+| `n:<day>` | How many accounts have been created that day, all over the world | 2 days |
+| `rl:<ip>:<day>` | How many accounts have been created from that computer | 2 days |
+| `fi:<ip>:<day>` | How many attempts have failed from that computer | 2 days |
+| `vi:<ip>:<day>` | How many visit notices have arrived from that computer | 2 days |
+| `v:<session>` | The visits to the game: user, IP, country, browser and time | 30 days |
 
 The `u:` and `v:` keys carry in their metadata a summary of what they store (the registration date; the user, the IP, the country and the time of the visit). That way the statistics come from a list of keys, without reading each record.
 
@@ -47,7 +47,7 @@ The `u:` and `v:` keys carry in their metadata a summary of what they store (the
 | --- | --- |
 | `GET /api/salud` | Says that the Worker is up (no session needed) |
 | `POST /api/registro` | Creates the account and opens the session. It receives user, salt, iterations and fingerprint |
-| `GET /api/usuario/<nombre>` | Returns the salt and the iterations (public) |
+| `GET /api/usuario/<name>` | Returns the salt and the iterations (public) |
 | `POST /api/sesion` | Logs in: it receives the user and the fingerprint, and returns a token |
 | `GET /api/progreso` | Returns the encrypted game (with the token) |
 | `POST /api/progreso` | Saves the encrypted game (with the token) |
@@ -73,12 +73,12 @@ wrangler login --device
 
 # 3. Create the KV space (from the cloud/ folder)
 cd cloud
-wrangler kv namespace create NEFI --update-config --binding NEFI
+wrangler kv namespace create NEFI_EN --update-config --binding NEFI
 ```
 
 The command prints the `id` of the space and, with `--update-config`, it leaves it
 written in `wrangler.toml` only, where it used to say
-`REEMPLAZAR_CON_EL_ID_DEL_NAMESPACE`:
+`REPLACE_WITH_THE_NAMESPACE_ID`:
 
 ```toml
 [[kv_namespaces]]
@@ -97,7 +97,7 @@ The first time it uploads the whole game (about 10 MB with the models). When it
 finishes it prints the address:
 
 ```
-Deployed nefi-rpg to https://nefi-rpg.<your-subdomain>.workers.dev
+Deployed nefi-rpg-en to https://nefi-rpg-en.<your-subdomain>.workers.dev
 ```
 
 That address is the one of the game **and** the one of the API: there is nothing
@@ -107,8 +107,8 @@ the game talks with its own origin.
 ### Where it is deployed
 
 Right now the Worker lives in the `Davburgos7@gmail.com's Account` account, at
-**<https://nefi-rpg.davburgos7.workers.dev>**, with the `NEFI` KV space
-(`f35665be5d744719863d2da3f876cb48`). To upload it again:
+**<https://nefi-rpg-en.davburgos7.workers.dev>**, with the `NEFI_EN` KV space
+(`1449a92c7356480498b0e3e56697c6dc`). To upload it again:
 
 ```bash
 cd cloud
@@ -118,8 +118,8 @@ wrangler deploy
 And to check that the Worker is up, without session:
 
 ```bash
-curl https://nefi-rpg.davburgos7.workers.dev/api/salud
-# {"ok":true,"servicio":"nefi-rpg"}
+curl https://nefi-rpg-en.davburgos7.workers.dev/api/salud
+# {"ok":true,"servicio":"nefi-rpg-en"}
 ```
 
 ### An own domain
@@ -135,7 +135,7 @@ with the Worker the address of the Worker has to be put in the meta tag of the
 `index.html` that is copied inside the APK:
 
 ```html
-<meta name="nube" content="https://nefi-rpg.<your-subdomain>.workers.dev">
+<meta name="nube" content="https://nefi-rpg-en.<your-subdomain>.workers.dev">
 ```
 
 And rebuild the APK (`android/compilar.sh debug`). Without that line, the app

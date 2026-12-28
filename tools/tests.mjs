@@ -2534,7 +2534,7 @@ comprobar(G.cargarGuardado("sariah") !== null, "When deleting an account, the ot
 
 // The old slot is kept so it can be imported.
 almacen.clear();
-almacen.set("nefi-rpg-v1", JSON.stringify(partidaCompleta));
+almacen.set("nefi-rpg-en-v1", JSON.stringify(partidaCompleta));
 comprobar(G.cargarGuardadoLocal().maxCapitulo === 3, "The old game can be read to import it");
 comprobar(G.cargarGuardado("nefi") === null, "The old game does not appear in an account's slot");
 
@@ -2567,11 +2567,11 @@ comprobar(C.leerSesion() === null, "When logging out, the session is deleted");
   };
   try {
     globalThis.location = { origin: "https://lmrpg.elnodo.cc" };
-    globalThis.document = { querySelector: () => ({ content: "https://nefi-rpg.davburgos7.workers.dev" }) };
+    globalThis.document = { querySelector: () => ({ content: "https://nefi-rpg-en.davburgos7.workers.dev" }) };
     const worker = await import(new URL("../src/engine/cuenta.js?prueba=worker", import.meta.url).href);
     globalThis.document = { querySelector: () => null };
     const local = await import(new URL("../src/engine/cuenta.js?prueba=local", import.meta.url).href);
-    comprobar(worker.BASE_NUBE === "https://nefi-rpg.davburgos7.workers.dev" && local.BASE_NUBE === "",
+    comprobar(worker.BASE_NUBE === "https://nefi-rpg-en.davburgos7.workers.dev" && local.BASE_NUBE === "",
       "The game Worker and the local panel use different APIs");
     worker.guardarSesion({ nombre: "calarcon", token: "token-worker", expira: 123 });
     local.guardarSesion({ nombre: "calarcon", token: "token-local", expira: 123 });
@@ -3157,7 +3157,7 @@ comprobar(!r1.paises.has("127.0.0.1") && !r1.paises.has("192.168.1.10") && !r1.p
 comprobar(pedidos.length === 2 && pedidos.every((u) => u.startsWith("https://ipwho.is/")),
   "Every public IP is queried only once in ipwho.is: " + pedidos.join(", "));
 comprobar(r1.fallidas.length === 0 && r1.limite === 0, "With no failures and no limit there is nothing to retry");
-comprobar(almacen.has("nefi-rpg:paises"), "What was queried is stored in this browser");
+comprobar(almacen.has("nefi-rpg-en:paises"), "What was queried is stored in this browser");
 
 // When the panel is opened again, what was queried is not asked for again; what is from
 // more than a month ago, is.
@@ -3170,7 +3170,7 @@ const recargar = (url) => {
 const r2 = await PAISES2.consultarPaises(["189.203.10.5", "8.8.8.8", "127.0.0.1"], { buscar: recargar });
 comprobar(pedidos2.length === 0 && r2.paises.get("8.8.8.8") === "MX" && !r2.paises.has("127.0.0.1"),
   "When the panel is opened again, what was queried is not asked for again");
-almacen.set("nefi-rpg:paises", JSON.stringify({
+almacen.set("nefi-rpg-en:paises", JSON.stringify({
   paises: { "8.8.8.8": ["MX", Date.now() - 40 * 86400000], "1.1.1.1": ["AU", Date.now()] },
   bloqueadoHasta: 0
 }));

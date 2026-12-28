@@ -2,7 +2,7 @@ import urllib.request
 import urllib.error
 import re
 
-BASE = "https://nefi-rpg.davburgos7.workers.dev"
+BASE = "https://nefi-rpg-en.davburgos7.workers.dev"
 
 req = urllib.request.Request(BASE + "/", method="GET",
                              headers={"User-Agent": "curl/8"})

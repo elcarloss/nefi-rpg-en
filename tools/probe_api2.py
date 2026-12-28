@@ -2,7 +2,7 @@ import json
 import urllib.request
 import urllib.error
 
-BASE = "https://nefi-rpg.davburgos7.workers.dev"
+BASE = "https://nefi-rpg-en.davburgos7.workers.dev"
 
 
 def get(path, timeout=30):

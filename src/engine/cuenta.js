@@ -34,8 +34,11 @@ function baseNube() {
 
 export const BASE_NUBE = baseNube();
 export const ITERACIONES = 600000;
-export const CLAVE_SESION = "nefi-rpg-sesion-v1";
-export const PREFIJO_CLAVE = "nefi-rpg-clave-";
+// The session and the encryption keys have their own names: the Spanish
+// version (elcarloss/nefi-rpg) uses "nefi-rpg-sesion-v1" and "nefi-rpg-clave-",
+// and both versions can be open in the same browser.
+export const CLAVE_SESION = "nefi-rpg-en-sesion-v1";
+export const PREFIJO_CLAVE = "nefi-rpg-en-clave-";
 
 // A user is 3 to 32 characters: letters, numbers, dot, hyphen or underscore.
 // They are stored in lowercase so that "Nephi" and "nephi" are the same account.

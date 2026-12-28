@@ -14,7 +14,7 @@
 const API = "https://ipwho.is/";
 const ESPERA = 8000;              // milliseconds before giving up on a query
 const A_LA_VEZ = 4;               // simultaneous queries at most
-const CLAVE = "nefi-rpg:paises";  // where what has been queried is stored in this browser
+const CLAVE = "nefi-rpg-en:paises";  // where what has been queried is stored in this browser
 const DIAS = 30;                  // how long a queried country lasts
 const BLOQUEO_SIN_AVISO = 3600;   // wait, in seconds, when the Retry-After of a 429 cannot be read
 

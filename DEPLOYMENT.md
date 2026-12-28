@@ -10,7 +10,7 @@ Before anything: this repository is at <https://github.com/elcarloss/nefi-rpg>.
 ## 1. Bring the new commit
 
 ```bash
-cd /ruta/al/nefi-rpg
+cd /path/to/nefi-rpg
 git pull origin main
 git log --oneline -1
 ```
@@ -19,7 +19,7 @@ The last line has to be the commit of the change you want to publish. For
 chapters 19 to 22:
 
 ```
-3779bb1 Capitulos 19 a 22 de 1 Nefi: las planchas, la vina, las islas y el juicio
+3779bb1 Chapters 19 to 22 of 1 Nephi: the plates, the vineyard, the islands and the judgment
 ```
 
 ## 2. Check that the code is healthy
@@ -28,7 +28,7 @@ chapters 19 to 22:
 npm test
 ```
 
-It must end with `comprobaciones, 0 fallos`. If there are failures, do not continue: the
+It must end with `comprobaciones, 0 fallos` (checks, 0 failures). If there are failures, do not continue: the
 game would be published broken. (It is a test without a browser: it does not need anything
 open nor any key.)
 
@@ -36,7 +36,7 @@ open nor any key.)
 
 The Worker serves **two things**: the accounts API and the game itself as
 static files. It is what lives at
-<https://nefi-rpg.davburgos7.workers.dev>, so it also needs the
+<https://nefi-rpg-en.davburgos7.workers.dev>, so it also needs the
 new commit:
 
 ```bash
@@ -50,14 +50,14 @@ following ones only what changed.
 To check that the Worker is up:
 
 ```bash
-curl https://nefi-rpg.davburgos7.workers.dev/api/salud
-# {"ok":true,"servicio":"nefi-rpg"}
+curl https://nefi-rpg-en.davburgos7.workers.dev/api/salud
+# {"ok":true,"servicio":"nefi-rpg-en"}
 ```
 
 And to see that it is already serving the new version:
 
 ```bash
-curl -s https://nefi-rpg.davburgos7.workers.dev/ | grep -o "chapters 1 to 22"
+curl -s https://nefi-rpg-en.davburgos7.workers.dev/ | grep -o "chapters 1 to 22"
 ```
 
 If it still says `chapters 1 to 18`, the deployment was not done or an
@@ -86,14 +86,14 @@ started again:
 npm start          # python3 tools/servidor.py 8766
 
 # and, in another terminal, the tunnel towards that port
-cloudflared tunnel run <nombre-del-tunel>
+cloudflared tunnel run <tunnel-name>
 ```
 
 The tunnel has to point at the server's port. If the tunnel uses another
 port, start the server with that port:
 
 ```bash
-python3 tools/servidor.py <puerto>
+python3 tools/servidor.py <port>
 ```
 
 ## 5. Check that everything is in place
@@ -110,7 +110,7 @@ Through the tunnel, in a browser:
 From the command line:
 
 ```bash
-curl -s https://<tu-dominio-del-tunel>/ | grep -o "chapters 1 to 22"
+curl -s https://<your-tunnel-domain>/ | grep -o "chapters 1 to 22"
 ```
 
 ## If something goes wrong
@@ -136,7 +136,7 @@ And so that the app talks to the Worker's API, the `nube` meta tag of the
 `index.html` that is copied inside the APK has to point at the Worker:
 
 ```html
-<meta name="nube" content="https://nefi-rpg.davburgos7.workers.dev">
+<meta name="nube" content="https://nefi-rpg-en.davburgos7.workers.dev">
 ```
 
 Without that line the app keeps working, but it is played in guest mode: without

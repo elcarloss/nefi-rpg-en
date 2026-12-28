@@ -601,7 +601,7 @@ function sinGeolocalizador() {
 
 async function api(req, env, ruta) {
   if (ruta === "/api/salud" && req.method === "GET") {
-    return json({ ok: true, servicio: "nefi-rpg" });
+    return json({ ok: true, servicio: "nefi-rpg-en" });
   }
   if (ruta === "/api/visita" && req.method === "POST") return registrarVisita(req, env);
   if (ruta === "/api/estadisticas" && req.method === "GET") return estadisticas(req, env);

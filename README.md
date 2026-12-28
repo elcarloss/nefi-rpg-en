@@ -111,8 +111,8 @@ The API is a **Cloudflare Worker** with a KV namespace, which also serves the
 game: the game and the API are on the same origin, so there is nothing to
 configure. The deployment guide is in [`cloud/README.md`](cloud/README.md).
 
-It is deployed at **<https://nefi-rpg.davburgos7.workers.dev>**: that is where you play
-and where the accounts API lives. The KV namespace is called `NEFI`.
+It is deployed at **<https://nefi-rpg-en.davburgos7.workers.dev>**: that is where you play
+and where the accounts API lives. The KV namespace is called `NEFI_EN`.
 
 For publishing a new version (pull the commit, redeploy the Worker and
 restart the tunnel server), the step-by-step guide is in

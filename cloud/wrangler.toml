@@ -1,12 +1,14 @@
-name = "nefi-rpg"
+name = "nefi-rpg-en"
 main = "src/index.js"
 compatibility_date = "2026-01-01"
 
 # The KV space where the accounts and the encrypted games live.
-# The id comes from "wrangler kv namespace create NEFI --update-config --binding NEFI".
+# It is its own space (NEFI_EN), separate from the Spanish version (NEFI): that
+# way both versions can run at the same time without stepping on each other.
+# The id comes from "wrangler kv namespace create NEFI_EN --update-config --binding NEFI".
 [[kv_namespaces]]
 binding = "NEFI"
-id = "f35665be5d744719863d2da3f876cb48"
+id = "1449a92c7356480498b0e3e56697c6dc"
 
 # The game is served from the same Worker: that way the API and the files are in
 # the same origin and there is no need to allow Access-Control anywhere.
