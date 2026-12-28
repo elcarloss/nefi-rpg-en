@@ -1357,7 +1357,7 @@ def main():
     else:
         print(
             "Geolocator: without project key (GEO_KEY or "
-            "../geolocalizador/data/nefi-rpg.key)",
+            "../geolocalizador/data/nefi-rpg-en.key)",
             flush=True,
         )
 

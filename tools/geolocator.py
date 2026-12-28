@@ -20,7 +20,7 @@ import urllib.error
 import urllib.request
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-RUTA_CLAVE = os.path.join(os.path.dirname(RAIZ), "geolocalizador", "data", "nefi-rpg.key")
+RUTA_CLAVE = os.path.join(os.path.dirname(RAIZ), "geolocalizador", "data", "nefi-rpg-en.key")
 URL_POR_DEFECTO = "http://127.0.0.1:8098"
 TIMEOUT = 6
 
