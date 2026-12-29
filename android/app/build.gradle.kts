@@ -1,4 +1,5 @@
 import javax.inject.Inject
+import java.util.Properties
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.DirectoryProperty
@@ -60,7 +61,9 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.comoasiapps.viajedenefi"
+        // Id propio, distinto del de la version en espanol: asi las dos apps
+        // conviven instaladas en el mismo telefono sin pisarse.
+        applicationId = "com.comoasiapps.nephisjourney"
         minSdk = 26
         targetSdk = 36
         versionCode = 1
@@ -70,6 +73,21 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
+            // Signs with the release key. The credentials live in
+            // android/keystore.properties, which is not versioned; if the file
+            // is missing, the APK comes out unsigned (fine for testing).
+            val props = Properties().apply {
+                val f = rootProject.file("keystore.properties")
+                if (f.exists()) f.inputStream().use { load(it) }
+            }
+            if (props.containsKey("storeFile")) {
+                signingConfig = signingConfigs.create("release") {
+                    storeFile = file(props.getProperty("storeFile"))
+                    storePassword = props.getProperty("storePassword")
+                    keyAlias = props.getProperty("keyAlias")
+                    keyPassword = props.getProperty("keyPassword")
+                }
+            }
         }
     }
 

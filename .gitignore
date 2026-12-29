@@ -41,3 +41,8 @@ android/app/build/
 android/.idea/
 *.apk
 *.aab
+
+# Android: the signing key and its credentials belong to each machine
+android/keystore.properties
+*.jks
+*.keystore

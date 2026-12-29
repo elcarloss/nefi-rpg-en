@@ -62,6 +62,7 @@ To build it you need JDK 17 or later (with `javac`) and the Android SDK:
 
 ```bash
 android/compilar.sh debug     # generates android/app/build/outputs/apk/debug/app-debug.apk
+android/compilar.sh release   # generates android/app/build/outputs/apk/release/app-release.apk
 ```
 
 The game files are copied into the APK on every build (the
@@ -76,8 +77,39 @@ adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
 The debug APK is signed with the Android test key: it is good for installing
-directly, not for Google Play. To publish it, you must sign it with your own key
-(`assembleRelease`) and generate an `.aab`.
+directly, not for Google Play.
+
+### The release signature
+
+The release APK is signed with your own key, which is the one used for publishing. The
+credentials live in `android/keystore.properties`, which is **not versioned** (it is in the
+`.gitignore`, along with `*.jks` and `*.keystore`). If that file is missing, the APK comes
+out unsigned: fine for testing, but it will not install.
+
+The file has four lines:
+
+```properties
+storeFile=/path/to/your/key.jks
+storePassword=...
+keyAlias=nefi
+keyPassword=...
+```
+
+To generate the key from scratch:
+
+```bash
+keytool -genkeypair -v -keystore ~/.android/keystores/nefi-release.jks -alias nefi \
+        -keyalg RSA -keysize 2048 -validity 10000
+```
+
+For Google Play you also need an `.aab` (`./gradlew bundleRelease`) and to upload it to the
+Play Console.
+
+### The two apps coexist
+
+The Spanish version (`nefi-rpg`) uses a different `applicationId`
+(`com.comoasiapps.viajedenefi` vs `com.comoasiapps.nephisjourney` here), so both apps can
+be installed side by side on the same phone.
 
 ## Accounts and cloud saves
 
