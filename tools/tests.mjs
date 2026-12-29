@@ -1714,6 +1714,12 @@ comprobar(
 );
 const indexHtml = fs.readFileSync(path.resolve("index.html"), "utf8");
 comprobar(indexHtml.includes('id="reto-vida-etiqueta"') && indexHtml.includes('id="reto-tiempo-etiqueta"'), "The challenge bars must be able to change their name");
+// The input must be able to hand the action over to the minigame: without it
+// the arrow can never be loosed in the hunt.
+const entradaJs = fs.readFileSync(path.resolve("src/engine/entrada.js"), "utf8");
+comprobar(entradaJs.includes("consumirAccion"), "The input must be able to consume the action");
+comprobar(retoUiJs.includes("consumirAccion"), "The challenge interface must pass the action to the battle");
+comprobar(retoUiJs.includes("dibujarCazar"), "The challenge interface must draw the hunt with its bow and arrow");
 
 // ---------- The feel of the game ----------
 // The camera frames whoever speaks, the characters turn and greet, the
@@ -3822,10 +3828,88 @@ cazar.animal.x = cazar.jugador.x + 8;
 cazar.animal.y = cazar.jugador.y;
 cazar.actualizar(0.016, 0, 0, true);
 comprobar(cazar.cazas === 1, "Shooting at range should count: " + cazar.cazas);
-cazar.animal.x = cazar.jugador.x - 200;
-cazar.animal.y = cazar.jugador.y;
-cazar.actualizar(0.016, 0, 0, true);
-comprobar(cazar.vida === 1, "Shooting at the air should cost a chance: " + cazar.vida);
+// A shot at the air only costs the miss, not a life: the hunt was unwinnable
+// before, because holding the key killed the player in three frames.
+{
+  const cazaLejos = RETO.crearBatalla({ tipo: "cazar", presas: 2, duracion: 90, radio: 24, vida: 2 }, () => 0.5);
+  cazaLejos.animal.x = cazaLejos.jugador.x - 200;
+  cazaLejos.animal.y = cazaLejos.jugador.y;
+  cazaLejos.actualizar(0.016, 0, 0, true);
+  comprobar(cazaLejos.vida === 2, "A shot at the air must not cost a life: " + cazaLejos.vida);
+  comprobar(cazaLejos.fallos === 1, "A shot at the air must count as a miss: " + cazaLejos.fallos);
+  // The arrow leaves the bow and flies.
+  comprobar(cazaLejos.flecha && cazaLejos.flecha.viva, "The arrow must leave the bow");
+}
+
+// The hunt must be winnable: chasing the prey and shooting when in range has
+// to finish it. The prey used to flee in a straight line, corner itself
+// against the edge and escape before the heart could ever reach it.
+{
+  const caza = RETO.crearBatalla({ tipo: "cazar", presas: 3, duracion: 90, radio: 24, vida: 3 }, () => 0.5);
+  let fotogramas = 0;
+  while (caza.estado === "jugando" && fotogramas < 60 * 90) {
+    const dx = caza.animal.x - caza.jugador.x;
+    const dy = caza.animal.y - caza.jugador.y;
+    const d = Math.hypot(dx, dy) || 1;
+    caza.actualizar(1 / 60, dx / d, dy / d, d <= caza.radio);
+    fotogramas++;
+  }
+  comprobar(caza.estado === "ganado", "The hunt must be winnable: " + caza.estado);
+  comprobar(caza.cazas === 3, "The hunt must catch three prey: " + caza.cazas);
+}
+
+// Holding the key down must not kill the player in a few frames.
+{
+  const caza = RETO.crearBatalla({ tipo: "cazar", presas: 3, duracion: 90, radio: 24, vida: 3 }, () => 0.5);
+  for (let i = 0; i < 120; i++) caza.actualizar(1 / 60, 0, 0, true);
+  comprobar(caza.estado === "jugando", "Holding the key must not lose the hunt at once: " + caza.estado);
+}
+
+// The prey must not corner itself against the edge and escape while the
+// heart is still chasing it.
+{
+  const caza = RETO.crearBatalla({ tipo: "cazar", presas: 3, duracion: 90, radio: 24, vida: 3 }, () => 0.5);
+  let vidas = 3;
+  for (let i = 0; i < 60 * 10; i++) {
+    const dx = caza.animal.x - caza.jugador.x;
+    const dy = caza.animal.y - caza.jugador.y;
+    const d = Math.hypot(dx, dy) || 1;
+    caza.actualizar(1 / 60, dx / d, dy / d, false);
+    if (caza.vida < vidas) break;
+  }
+  comprobar(caza.vida === 3, "The prey must not escape while it is being chased: " + caza.vida);
+}
+
+// The hunt must not break when the prey is fleeing in the open (away from
+// the walls). That branch read a counter that was never declared, so the
+// hunt died with a ReferenceError the moment the heart got close to the
+// prey: the arrow never left the bow and the challenge could not be passed.
+// A constant random number never reached it, which is why it went unnoticed.
+{
+  let semilla = 987654321;
+  const azarVariable = () => {
+    semilla = (semilla * 1103515245 + 12345) % 2147483648;
+    return semilla / 2147483648;
+  };
+  const caza = RETO.crearBatalla({ tipo: "cazar", presas: 3, duracion: 90, radio: 24, huida: 78, vida: 3 }, azarVariable);
+  let fallo = null;
+  try {
+    for (let i = 0; i < 60 * 10; i++) {
+      // The prey stays in the open, so it jumps aside instead of turning
+      // along the wall: that is the branch that was broken.
+      caza.animal.x = Math.min(300, Math.max(100, caza.animal.x));
+      caza.animal.y = Math.min(200, Math.max(60, caza.animal.y));
+      const dx = caza.animal.x - caza.jugador.x;
+      const dy = caza.animal.y - caza.jugador.y;
+      const d = Math.hypot(dx, dy) || 1;
+      caza.actualizar(1 / 60, dx / d, dy / d, false);
+    }
+  } catch (e) {
+    fallo = e;
+  }
+  comprobar(fallo === null, "The hunt must not break while the prey flees: " + (fallo && fallo.message));
+  comprobar(caza.estado !== "perdido" || caza.vida > 0, "The hunt must stay playable: " + caza.estado);
+}
 
 // To sow: the seed goes on its little mound, and nowhere else.
 const sembrar = RETO.crearBatalla({ tipo: "sembrar", columnas: 3, filas: 2, radio: 26, duracion: 60, vida: 2 }, () => 0.5);

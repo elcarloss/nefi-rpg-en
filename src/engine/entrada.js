@@ -141,6 +141,10 @@ export function crearEntrada({ lienzo }) {
     btnAccion.addEventListener("pointerdown", (e) => {
       marcarTactil();
       e.preventDefault();
+      // The touch button also counts as an action: without this, on the
+      // phone the arrow could never be loosed in the hunt.
+      accionPendiente = true;
+      estado.accionPulsada = true;
       emitir("accion", "tactil");
     });
   }

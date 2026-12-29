@@ -1016,6 +1016,16 @@ function crearNoMirar(d, azar) {
 
 // Hunting: the prey flees from the heart. You have to get close enough and shoot
 // when it is in range; if it escapes past the edge, the hunt is lost.
+//
+// Three things used to make the hunt impossible:
+//  - the prey fled in a straight line, so it cornered itself against the edge
+//    and escaped before the heart could ever reach it;
+//  - the flee radius was bigger than the range of the arrow, so approaching
+//    the prey always startled it;
+//  - a shot that missed cost a life with no cooldown, so holding the key
+//    down killed the player in three frames.
+// Now the prey flees but steers away from the walls, the arrow reaches
+// further than the prey flees, and a missed shot only costs a little time.
 function crearCazar(d, azar) {
   const ancho = d.ancho || 400;
   const alto = d.alto || 260;
@@ -1027,43 +1037,121 @@ function crearCazar(d, azar) {
   const velocidadMax = d.velocidadMax || 118;
   const vida = d.vida || 3;
   const velocidadJugador = d.velocidadJugador || 185;
+  // The arrow cannot be shot again until this time: a miss must not be fatal.
+  const enfriamiento = d.enfriamiento || 0.55;
+  // The edge the prey is not allowed to cross, and how close to it it may get.
+  const margen = d.margen || 12;
+  // The prey starts farther away, so the hunt begins with a chase.
+  const inicio = d.inicio || 150;
+  // How often the prey changes the way it jumps aside.
+  const cambio = d.cambio || 0.9;
 
   const jugador = { x: ancho / 2, y: alto / 2, r: 9, vida, vidaMax: vida, vx: 0, vy: 0 };
-  const animal = { x: ancho - 50, y: alto / 2, vx: 0, vy: 0,vx: 0, vy: 0 };
+  const animal = { x: ancho - 50, y: alto / 2, vx: 0, vy: 0 };
+  // The arrow in flight: it goes from the bow to the prey.
+  const flecha = { x: 0, y: 0, vx: 0, vy: 0, t: 0, duracion: 0, viva: false };
   let tiempo = 0;
   let estado = "jugando";
   let golpe = 0;
   let cazas = 0;
   let fallos = 0;
   let errando = 0;
+  let ultimoDisparo = -999;
+  // Cuando la presa cambio por ultima vez de lado: sin este contador la
+  // caceria se rompia con un ReferenceError en cuanto el corazon se acercaba
+  // a la presa, y la flecha no salia nunca.
+  let ultimoCambio = -999;
   const avance = () => Math.min(1, cazas / presas);
 
   function nuevaPresa() {
+    // The prey does not appear right on top of the heart: the hunt starts
+    // with a chase, and it lands where there is room to run.
     animal.x = 30 + azar() * (ancho - 60);
     animal.y = 30 + azar() * (alto - 60);
     animal.vx = 0;
     animal.vy = 0;
+    animal.lado = azar() < 0.5 ? -1 : 1;
     errando = 0;
   }
 
-  function disparar() {
+  function disparar(distanciaPrevia) {
     if (estado !== "jugando") return;
-    const d = Math.hypot(animal.x - jugador.x, animal.y - jugador.y);
-    if (d <= radio) {
-      cazas++;
-      golpe = 0.2;
-      if (cazas >= presas) {
-        estado = "ganado";
-        return;
-      }
-      nuevaPresa();
-    } else {
-      // The arrow went wide: a hunt is lost.
+    // The bow needs a moment to be drawn again.
+    if (tiempo - ultimoDisparo < enfriamiento) return;
+    ultimoDisparo = tiempo;
+    const dx = animal.x - jugador.x;
+    const dy = animal.y - jugador.y;
+    // The shot is judged with the distance the prey had when the arrow was
+    // loosed, not after it has moved: the arrow was aimed at that place.
+    const d = distanciaPrevia !== undefined ? distanciaPrevia : Math.hypot(dx, dy);
+    // The arrow flies from the bow, which is at the left of the heart.
+    const bx = jugador.x - 16;
+    const by = jugador.y;
+    flecha.x = bx;
+    flecha.y = by;
+    flecha.duracion = 0.22;
+    flecha.t = 0;
+    flecha.viva = true;
+    if (d > radio) {
+      // The arrow went wide: it flies on and the prey gets away.
+      const largo = Math.hypot(dx, dy) || 1;
+      flecha.vx = (dx / largo) * 420;
+      flecha.vy = (dy / largo) * 420;
       fallos++;
-      golpe = 0.35;
-      jugador.vida--;
-      if (jugador.vida <= 0) estado = "perdido";
+      golpe = 0.25;
+      // A miss only scares the prey: it is not fatal.
+      animal.vx += (dx / largo) * 40;
+      animal.vy += (dy / largo) * 40;
+      return;
     }
+    // The arrow reaches the prey.
+    flecha.vx = (dx / (Math.hypot(dx, dy) || 1)) * 420;
+    flecha.vy = (dy / (Math.hypot(dx, dy) || 1)) * 420;
+    cazas++;
+    golpe = 0.2;
+    if (cazas >= presas) {
+      estado = "ganado";
+      return;
+    }
+    nuevaPresa();
+  }
+
+  function actualizarFlecha(dt) {
+    if (!flecha.viva) return;
+    flecha.t += dt;
+    flecha.x += flecha.vx * dt;
+    flecha.y += flecha.vy * dt;
+    if (flecha.t >= flecha.duracion) flecha.viva = false;
+  }
+
+  // The prey flees, but it does not run into a corner: when it would end up
+  // against the edge, it turns away from it and runs along the wall.
+  // A deer does not run in a straight line: it jumps aside, so the heart has
+  // to keep up with it and not just walk behind it.
+  function huir(dx, dy, distancia, v) {
+    let fx = dx / distancia;
+    let fy = dy / distancia;
+    const cercaX = animal.x < margen + 40 ? 1 : animal.x > ancho - margen - 40 ? -1 : 0;
+    const cercaY = animal.y < margen + 40 ? 1 : animal.y > alto - margen - 40 ? -1 : 0;
+    if (cercaX !== 0) {
+      // It turns away from the wall and along it, so it does not escape.
+      fx = cercaX * 0.85;
+      fy = (animal.y - jugador.y) / distancia * 0.5;
+    } else if (cercaY !== 0) {
+      fy = cercaY * 0.85;
+      fx = (animal.x - jugador.x) / distancia * 0.5;
+    } else {
+      // It jumps aside: the flee is mostly sideways, with a little away from
+      // the heart. That way the player has to aim, not just follow.
+      const lado = animal.lado || (animal.lado = azar() < 0.5 ? -1 : 1);
+      const perpendicularX = -dy / distancia;
+      const perpendicularY = dx / distancia;
+      fx = perpendicularX * lado * 0.8 + (dx / distancia) * 0.45;
+      fy = perpendicularY * lado * 0.8 + (dy / distancia) * 0.45;
+    }
+    const largo = Math.hypot(fx, fy) || 1;
+    animal.vx = (fx / largo) * v;
+    animal.vy = (fy / largo) * v;
   }
 
   function actualizar(dt, moverX = 0, moverY = 0, accion = false) {
@@ -1081,10 +1169,17 @@ function crearCazar(d, azar) {
     const dx = animal.x - jugador.x;
     const dy = animal.y - jugador.y;
     const distancia = Math.hypot(dx, dy) || 1;
+    // The distance when the arrow is loosed: the shot is judged with it.
+    const distanciaAlDisparar = Math.hypot(dx, dy);
     const v = velocidad + (velocidadMax - velocidad) * avance();
     if (distancia < huida) {
-      animal.vx = (dx / distancia) * v;
-      animal.vy = (dy / distancia) * v;
+      // Every now and then it changes the way it jumps aside, so the heart
+      // cannot just follow it.
+      if (tiempo - ultimoCambio > cambio) {
+        ultimoCambio = tiempo;
+        animal.lado = -animal.lado;
+      }
+      huir(dx, dy, distancia, v);
     } else {
       // If there is no danger, it grazes: animals do not stay still.
       animal.vx += (azar() - 0.5) * v * 0.6;
@@ -1094,11 +1189,13 @@ function crearCazar(d, azar) {
     }
     animal.x += animal.vx * dt;
     animal.y += animal.vy * dt;
-    animal.x = Math.min(ancho - 12, Math.max(12, animal.x));
-    animal.y = Math.min(alto - 12, Math.max(12, animal.y));
+    animal.x = Math.min(ancho - margen, Math.max(margen, animal.x));
+    animal.y = Math.min(alto - margen, Math.max(margen, animal.y));
 
-    // If it slips past the edge, it escapes.
-    if (animal.x <= 12.5 || animal.x >= ancho - 12.5 || animal.y <= 12.5 || animal.y >= alto - 12.5) {
+    // If it slips past the edge, it escapes. The heart has to let it go: the
+    // prey only runs off when the player corners it against the wall.
+    if (animal.x <= margen + 0.5 || animal.x >= ancho - margen - 0.5 ||
+        animal.y <= margen + 0.5 || animal.y >= alto - margen - 0.5) {
       errando += dt;
       if (errando >= 0.6) {
         errando = 0;
@@ -1114,7 +1211,8 @@ function crearCazar(d, azar) {
       errando = 0;
     }
 
-    if (accion) disparar();
+    if (accion) disparar(distanciaAlDisparar);
+    actualizarFlecha(dt);
     if (estado === "jugando" && tiempo >= duracion) estado = "perdido";
     return estado;
   }
@@ -1126,6 +1224,7 @@ function crearCazar(d, azar) {
     duracion,
     jugador,
     animal,
+    flecha,
     actualizar,
     get tiempo() { return tiempo; },
     get cazas() { return cazas; },

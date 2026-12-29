@@ -457,7 +457,9 @@ export function validarGuion(versiculos) {
         for (const clave of [
           "duracion", "vida", "ritmo", "ritmoMin", "ritmoRayos", "ritmoRayosMin", "velocidad", "velocidadMax",
           "tirones", "esperaMin", "esperaMax", "ventana", "ventanaMin",
-          "empuje", "empujeMax", "velocidadJugador", "aviso", "foco", "focoMin", "margen", "margenMin"
+          "empuje", "empujeMax", "velocidadJugador", "aviso", "foco", "focoMin", "margen", "margenMin",
+          // The hunt: the prey, the range of the arrow and how far it flees.
+          "presas", "radio", "huida", "enfriamiento", "cambio"
         ]) {
           if (r[clave] !== undefined && (typeof r[clave] !== "number" || !(r[clave] > 0))) {
             aviso(`${donde}: ${clave} must be a positive number`);

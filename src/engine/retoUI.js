@@ -452,11 +452,44 @@ export function crearRetoUI({ entrada, ui, audio }) {
     ctx.stroke();
     // The bow, to the left of the heart.
     const j = b.jugador;
+    const bx = j.x - 16;
+    // The string is pulled back while the arrow flies: the bow is being used.
+    const tenso = b.flecha && b.flecha.viva;
     ctx.strokeStyle = "#cbb28a";
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.arc(j.x - 16, j.y, 12, -Math.PI / 2, Math.PI / 2);
+    ctx.arc(bx, j.y, 12, -Math.PI / 2, Math.PI / 2);
     ctx.stroke();
+    // The string.
+    ctx.strokeStyle = "#d8d2c0";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    const cuerda = tenso ? bx + 6 : bx - 2;
+    ctx.moveTo(bx - 2, j.y - 12);
+    ctx.lineTo(cuerda, j.y);
+    ctx.lineTo(bx - 2, j.y + 12);
+    ctx.stroke();
+    // The arrow in flight: it leaves the bow and goes to the prey.
+    if (b.flecha && b.flecha.viva) {
+      const f = b.flecha;
+      const largo = Math.hypot(f.vx, f.vy) || 1;
+      const ux = f.vx / largo;
+      const uy = f.vy / largo;
+      ctx.strokeStyle = "#d8c9a3";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(f.x - ux * 10, f.y - uy * 10);
+      ctx.lineTo(f.x, f.y);
+      ctx.stroke();
+      // The tip.
+      ctx.fillStyle = "#e8dcc0";
+      ctx.beginPath();
+      ctx.moveTo(f.x + ux * 5, f.y + uy * 5);
+      ctx.lineTo(f.x - uy * 3, f.y + ux * 3);
+      ctx.lineTo(f.x + uy * 3, f.y - ux * 3);
+      ctx.closePath();
+      ctx.fill();
+    }
     // How far the arrow reaches.
     ctx.strokeStyle = "rgba(255, 236, 170, 0.28)";
     ctx.setLineDash([5, 5]);
