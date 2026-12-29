@@ -1992,41 +1992,41 @@ export function crearBarco({ x = 0, z = 0, y = 0, rot = 0, escala = 1, terminado
   const largo = 28;
   const ancho = 9.6;
 
-  // The hull goes quite deep below the deck: at sea it must
-  // sink in the water and in the shipyard stay buried in the sand.
-  const casco = new THREE.Mesh(new THREE.BoxGeometry(ancho, 2.4, largo), matCasco);
-  casco.position.y = alturaCubierta - 1.2;
-  casco.castShadow = true;
-  casco.receiveShadow = true;
-  grupo.add(casco);
-
-  const cubierta = new THREE.Mesh(new THREE.BoxGeometry(ancho - 0.5, 0.12, largo - 0.5), matCubierta);
-  cubierta.position.y = alturaCubierta - 0.04;
-  cubierta.receiveShadow = true;
-  grupo.add(cubierta);
-
-  for (const lado of [-1, 1]) {
-    const borda = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.95, largo), matBorda);
-    borda.position.set(lado * (ancho / 2 - 0.17), alturaCubierta + 0.45, 0);
-    borda.castShadow = true;
-    grupo.add(borda);
-  }
-
-  // Pointed bow and stern.
-  for (const lado of [-1, 1]) {
-    const punta = new THREE.Mesh(new THREE.ConeGeometry(ancho * 0.62, 6.5, 4), matCasco);
-    punta.rotation.set(lado * Math.PI / 2, Math.PI / 4, 0);
-    punta.position.set(0, alturaCubierta - 1.2, lado * (largo / 2 + 3));
-    punta.castShadow = true;
-    grupo.add(punta);
-  }
-
-  const mastil = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.32, 12, 10), matBorda);
-  mastil.position.set(0, alturaCubierta + 6, 0);
-  mastil.castShadow = true;
-  grupo.add(mastil);
-
   if (terminado) {
+    // The hull goes quite deep below the deck: at sea it must
+    // sink in the water.
+    const casco = new THREE.Mesh(new THREE.BoxGeometry(ancho, 2.4, largo), matCasco);
+    casco.position.y = alturaCubierta - 1.2;
+    casco.castShadow = true;
+    casco.receiveShadow = true;
+    grupo.add(casco);
+
+    const cubierta = new THREE.Mesh(new THREE.BoxGeometry(ancho - 0.5, 0.12, largo - 0.5), matCubierta);
+    cubierta.position.y = alturaCubierta - 0.04;
+    cubierta.receiveShadow = true;
+    grupo.add(cubierta);
+
+    for (const lado of [-1, 1]) {
+      const borda = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.95, largo), matBorda);
+      borda.position.set(lado * (ancho / 2 - 0.17), alturaCubierta + 0.45, 0);
+      borda.castShadow = true;
+      grupo.add(borda);
+    }
+
+    // Pointed bow and stern.
+    for (const lado of [-1, 1]) {
+      const punta = new THREE.Mesh(new THREE.ConeGeometry(ancho * 0.62, 6.5, 4), matCasco);
+      punta.rotation.set(lado * Math.PI / 2, Math.PI / 4, 0);
+      punta.position.set(0, alturaCubierta - 1.2, lado * (largo / 2 + 3));
+      punta.castShadow = true;
+      grupo.add(punta);
+    }
+
+    const mastil = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.32, 12, 10), matBorda);
+    mastil.position.set(0, alturaCubierta + 6, 0);
+    mastil.castShadow = true;
+    grupo.add(mastil);
+
     const vela = new THREE.Mesh(new THREE.PlaneGeometry(9, 7.5), matVela);
     vela.position.set(0, alturaCubierta + 7.2, 0.5);
     vela.castShadow = true;
@@ -2036,16 +2036,55 @@ export function crearBarco({ x = 0, z = 0, y = 0, rot = 0, escala = 1, terminado
     verga.position.set(0, alturaCubierta + 11, 0.5);
     grupo.add(verga);
   } else {
-    // Under construction: the ribs of the hull and stacked planks.
-    for (let i = 0; i < 5; i++) {
-      const cuaderna = new THREE.Mesh(new THREE.BoxGeometry(ancho - 0.4, 0.3, 0.3), matBorda);
-      cuaderna.position.set(0, alturaCubierta + 0.6 + (i % 2) * 0.3, -largo / 2 + 4 + i * 5);
-      grupo.add(cuaderna);
+    // In the shipyard: only the keel, the ribs and a few planks of the hull.
+    // There is no closed hull, no deck, no mast and no sail yet.
+    const quilla = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.45, largo), matBorda);
+    quilla.position.y = 0.15;
+    quilla.castShadow = true;
+    quilla.receiveShadow = true;
+    grupo.add(quilla);
+
+    for (let i = 0; i < 7; i++) {
+      const z = -largo / 2 + 2.2 + i * ((largo - 4.4) / 6);
+      const base = new THREE.Mesh(new THREE.BoxGeometry(ancho - 1.4, 0.32, 0.42), matBorda);
+      base.position.set(0, 0.38, z);
+      base.castShadow = true;
+      grupo.add(base);
+
+      const alto = 1.2 + (1 - Math.abs(z) / (largo / 2)) * 0.55;
+      for (const lado of [-1, 1]) {
+        const costilla = new THREE.Mesh(new THREE.BoxGeometry(0.3, alto, 0.42), matBorda);
+        costilla.position.set(lado * (ancho / 2 - 0.35), 0.38 + alto / 2, z);
+        costilla.castShadow = true;
+        grupo.add(costilla);
+      }
     }
-    const tablones = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.5, 5), matCubierta);
-    tablones.position.set(ancho / 2 + 1.6, 0.25, 4);
-    tablones.castShadow = true;
-    grupo.add(tablones);
+
+    // Some planks of the hull down low, without closing the hull.
+    for (const lado of [-1, 1]) {
+      for (let i = 0; i < 2; i++) {
+        const plancha = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.5, largo * 0.58), matCasco);
+        plancha.position.set(lado * (ancho / 2 - 0.18), 0.4 + i * 0.55, 0);
+        plancha.castShadow = true;
+        grupo.add(plancha);
+      }
+    }
+
+    // Stacked planks and a couple of timbers next to the boat under construction.
+    for (let i = 0; i < 3; i++) {
+      const tablon = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.22, 4.6), matCubierta);
+      tablon.position.set(ancho / 2 + 2.1 + (i % 2) * 0.18, 0.18 + i * 0.22, 4);
+      tablon.rotation.y = (i - 1) * 0.08;
+      tablon.castShadow = true;
+      grupo.add(tablon);
+    }
+    for (let i = 0; i < 2; i++) {
+      const madero = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.34, 8.5), matBorda);
+      madero.position.set(ancho / 2 + 1.4 + i * 0.8, 0.22, -7.5);
+      madero.rotation.y = 0.15 - i * 0.12;
+      madero.castShadow = true;
+      grupo.add(madero);
+    }
   }
 
   // The mast always blocks. The hull only when it is in the shipyard:

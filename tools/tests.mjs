@@ -1040,12 +1040,34 @@ for (const id of ["maria", "cordero", "juan"]) {
   comprobar(!!ESCENAS.visionNefi.npcs[id].oculto, "visionNefi: " + id + " must start hidden");
 }
 const mundoCosta = construirEscena("costa", {});
-comprobar(!!mundoCosta.especiales.barco, "costa: missing the boat under construction");
-comprobar(mundoCosta.especiales.barco.visible === false, "costa: the boat under construction must start hidden");
-comprobar(!!mundoCosta.especiales.barcoTerminado, "costa: missing the finished boat");
-comprobar(mundoCosta.especiales.barcoTerminado.visible === false, "costa: the finished boat must start hidden");
-comprobar(mundoCosta.especiales.barco.userData.obstaculos.length > 0, "costa: the boat must take up space when it appears");
-comprobar(!mundoCosta.obstaculos.some((o) => o.minX !== undefined && o.maxZ - o.minZ > 20), "costa: the hidden boat must not take up space on the beach");
+const cascoCosta = mundoCosta.obstaculos.find((o) => o.minX !== undefined && o.maxZ - o.minZ > 20);
+comprobar(!!cascoCosta, "costa: the boat under construction must take up space on the beach");
+// The boat is not seen at the start of chapter 17: it appears when the Lord
+// commands it to be built, first under construction, and it is replaced by the
+// finished one when the work is done.
+comprobar(!!mundoCosta.especiales.barco && mundoCosta.especiales.barco.visible === false,
+  "costa: the boat under construction must start hidden");
+comprobar(!!mundoCosta.especiales.barcoTerminado && mundoCosta.especiales.barcoTerminado.visible === false,
+  "costa: the finished boat must start hidden");
+comprobar(mundoCosta.obstaculos.some((o) => o.especial === "barco"), "costa: missing the obstacle of the boat under construction");
+comprobar(mundoCosta.obstaculos.some((o) => o.especial === "barcoTerminado"), "costa: missing the obstacle of the finished boat");
+const cap17 = CAPITULOS.find((c) => c.id === 17);
+if (cap17) {
+  const pasos17 = cap17.pasos;
+  const iMandato = pasos17.findIndex((p) => p.id === "mandato");
+  comprobar(iMandato > 0, "Chapter 17 must have the step of the command");
+  for (let i = 0; i <= iMandato; i++) {
+    comprobar(!(pasos17[i].mostrar || []).includes("barco"), "The boat cannot be shown before the command (step " + pasos17[i].id + ")");
+  }
+  for (let i = iMandato + 1; i < pasos17.length; i++) {
+    comprobar((pasos17[i].mostrar || []).includes("barco"), "The boat must be seen during the construction (step " + pasos17[i].id + ")");
+  }
+}
+const lineasMandato = DIALOGOS.c17_mandato.lineas;
+comprobar(lineasMandato.some((l) => (l.mostrar || []).includes("barco")), "The command of the Lord must show the boat under construction");
+const lineasMano = DIALOGOS.c17_mano.lineas;
+comprobar(lineasMano.some((l) => (l.mostrar || []).includes("barcoTerminado") && (l.ocultar || []).includes("barco")),
+  "When the work is finished the finished boat must be shown instead of the boat under construction");
 const mundoMar = construirEscena("travesia", {});
 comprobar(!!mundoMar.especiales.tormenta, "travesia: missing the storm");
 comprobar(!!mundoMar.especiales.tormenta && mundoMar.especiales.tormenta.visible === false, "travesia: the storm must start hidden");

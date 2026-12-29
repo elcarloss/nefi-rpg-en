@@ -1867,8 +1867,17 @@ async function mostrarTitulo() {
 }
 
 // ---------- Movement ----------
+// The obstacles of a special (the ship in the shipyard and the finished one)
+// only get in the way while that special is visible. Before the command of
+// the Lord there is no ship and nothing blocking the beach.
+function obstaculosActivos() {
+  return G.obstaculos.filter(
+    (o) => !o.especial || (G.especiales[o.especial] && G.especiales[o.especial].visible)
+  );
+}
+
 function resolver(x, z, r) {
-  return resolverColision(x, z, r, ESCENAS[G.claveEscena].limites, G.obstaculos);
+  return resolverColision(x, z, r, ESCENAS[G.claveEscena].limites, obstaculosActivos());
 }
 
 function actualizarJugador(dt) {
@@ -1899,7 +1908,7 @@ function actualizarJugador(dt) {
     }
     // ...and obstacles rule: the path is traveled from where Nephi
     // was, so no push passes him to the other side of a bench.
-    [nx, nz] = resolverColision(nx, nz, 0.4, ESCENAS[G.claveEscena].limites, G.obstaculos, [p.x, p.z]);
+    [nx, nz] = resolverColision(nx, nz, 0.4, ESCENAS[G.claveEscena].limites, obstaculosActivos(), [p.x, p.z]);
     p.x = nx;
     p.z = nz;
     G.jugador.rotation.y = Math.atan2(dx, dz);

@@ -1751,16 +1751,20 @@ function construirCosta(ctx, datos) {
   ctx.grupo.add(mar);
   ctx.animados.push(mar.userData.actualizar);
 
-  // The ship is not there at the start: it appears when the Lord commands it to be built and
-  // is finished when the work is done. Its obstacles only count
-  // while it is visible.
+  // The shipyard, on the shore. The ship starts hidden: it does not appear until
+  // the Lord commands Nephi to build it. First it is seen under construction
+  // and, when the family finishes the work, it is replaced by the finished
+  // ship with its sail.
   const barco = crearBarco({ x: -4, z: 14, y: altura(-4, 14) - 0.2, rot: 0.12, terminado: false, bloquear: true });
   barco.visible = false;
-  ctx.grupo.add(barco);
+  barco.userData.obstaculos.forEach((o) => { o.especial = "barco"; });
+  agregar(ctx, barco);
   ctx.especiales.barco = barco;
+
   const barcoTerminado = crearBarco({ x: -4, z: 14, y: altura(-4, 14) - 0.2, rot: 0.12, terminado: true, bloquear: true });
   barcoTerminado.visible = false;
-  ctx.grupo.add(barcoTerminado);
+  barcoTerminado.userData.obstaculos.forEach((o) => { o.especial = "barcoTerminado"; });
+  agregar(ctx, barcoTerminado);
   ctx.especiales.barcoTerminado = barcoTerminado;
 
   // The tents of the two families.

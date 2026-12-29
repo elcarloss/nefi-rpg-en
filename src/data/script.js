@@ -1088,6 +1088,7 @@ export const CAPITULOS = [
         id: "fuelle",
         objetivo: "You need ore to make tools. Go to the mine.",
         guia: { zona: "mina" },
+        mostrar: ["barco"],
         eventos: [{ tipo: "zona", id: "mina", dialogo: "c17_fuelle" }],
         // The ore has to be brought down from the vein.
         labor: { tipo: "minar", intro: "c17_minar", exito: "c17_minar_exito", fallo: "c17_minar_fallo" }
@@ -4078,6 +4079,7 @@ export const DIALOGOS = {
       {
         narracion: true,
         t: "The Lord commands you to build a boat after the manner he will show you.",
+        mostrar: ["barco"],
         ef: { diario: { ref: "1 Nephi 17:7-10", texto: "The Lord commands Nephi to build a boat after the manner he will show him, and tells him where to find the ore for making tools." } }
       }
     ]
